@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: the system (Material You) accent drives every accent in the app, dark mode. -->
+    <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/ui_bg</item>
+        <item name="android:statusBarColor">@color/ui_bg</item>
+        <item name="android:navigationBarColor">@color/ui_bg</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:colorAccent">@android:color/system_accent1_200</item>
+        <item name="android:colorControlActivated">@android:color/system_accent1_200</item>
+    </style>
+
+    <style name="AppDialog" parent="android:Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:colorAccent">@android:color/system_accent1_200</item>
+        <item name="android:colorControlActivated">@android:color/system_accent1_200</item>
+    </style>
+</resources>

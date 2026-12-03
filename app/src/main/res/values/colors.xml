@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Light surfaces and status colours. Text, accent and ripple colours are deliberately NOT here: they come from the system
+    theme (see Ui.color). values-night/colors.xml holds the dark surfaces.
+-->
+<resources>
+    <color name="ui_bg">#F2F3F7</color>
+    <color name="ui_card">#FFFFFF</color>
+    <color name="ui_well">#F2F3F7</color>
+    <color name="ui_tonal">#E9EBF2</color>
+    <color name="ui_line">#DCDFE8</color>
+
+    <color name="state_streaming">#1F8A3B</color>
+    <color name="state_starting">#9A6B00</color>
+    <color name="state_recovering">#B25E00</color>
+    <color name="state_error">#C5001F</color>
+    <color name="state_stopped">#6A6F80</color>
+</resources>

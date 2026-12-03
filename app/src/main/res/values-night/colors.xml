@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark surfaces and status colours (applies automatically when the phone is in dark mode, Android 10+). -->
+<resources>
+    <color name="ui_bg">#0E0F13</color>
+    <color name="ui_card">#181A21</color>
+    <color name="ui_well">#0E0F13</color>
+    <color name="ui_tonal">#262A35</color>
+    <color name="ui_line">#2A2D38</color>
+
+    <color name="state_streaming">#3FAE6A</color>
+    <color name="state_starting">#E0B030</color>
+    <color name="state_recovering">#F09A3A</color>
+    <color name="state_error">#FF5C6F</color>
+    <color name="state_stopped">#8B90A0</color>
+</resources>

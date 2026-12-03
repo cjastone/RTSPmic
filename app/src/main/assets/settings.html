@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTSPmic settings</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2380AB3F'/%3E%3Cpath fill='%23fff' d='M28.086 30.768a3.914 3.914 0 1 0 7.828 0a3.914 3.914 0 1 0 -7.828 0z M30.24 46.256H33.76V54H30.24z M22.848 53.296H41.152V56.816H22.848z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='3.52' stroke-linecap='round' d='M16.541 15.363A21.824 21.824 0 0 1 47.459 15.363 M20.667 20.419A15.347 15.347 0 0 1 43.333 20.419 M24.885 25.542A8.828 8.828 0 0 1 39.115 25.542 M16.16 30.768A15.84 15.84 0 0 0 47.84 30.768'/%3E%3C/svg%3E">
+<script>try{if(JSON.parse(localStorage.getItem('rtspmic.ui')||'{}').theme==='l')document.documentElement.classList.add('l')}catch(e){}</script>
+<style>
+:root{--bg:#0e0f13;--c:#181a21;--f:#8b90a0;--m:#8b90a0;--ln:#2a2d38;--trk:#343845;--dz:#0e0f13;--sh:0 2px 8px #0003;--a:#3FAE6A;color-scheme:dark}
+:root.l{--bg:#f2f3f7;--c:#fff;--f:#6a6f80;--m:#6a6f80;--ln:#dcdfe8;--trk:#d0d4e0;--dz:#f2f3f7;--sh:0 2px 8px #0000001a;--a:#1F8A3B;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:14px 14px 40px;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--f)}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+:disabled{opacity:.35}
+svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+svg.s{width:15px;height:15px}svg.x{width:12px;height:12px}
+.w{max-width:720px;margin:0 auto}
+/* Same top layout as the status page: title and toolbar share the first row; narrow screens put the toolbar below. */
+header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:0 0 14px 6px}
+h1{order:1;flex:1 1 auto;margin:0;font:700 33px/40px "Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;color:#e8eaf0}:root.l h1{color:#14161c}
+.card{background:var(--c);border-radius:20px;box-shadow:var(--sh);padding:20px;margin-bottom:16px}
+h2{margin:14px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--a);cursor:pointer;user-select:none}
+h2:first-child{margin-top:0}
+p.n{margin:8px 0 0;font-size:11px}
+label,.r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px;font-size:13px}
+h2+div>:first-child{margin-top:11px}
+label>span{min-width:0}
+.v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb{order:3;flex:1 0 100%;z-index:5;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
+@media(min-width:720px){h1{flex-basis:100%}.tb{position:fixed;top:14px;right:14px;flex:none;max-width:calc(100% - 28px)}}
+.ib{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--c);color:var(--f);box-shadow:var(--sh);cursor:pointer;transition:color .12s}
+.ib:hover,.ib.on{color:var(--a)}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border:0;border-radius:20px;background:var(--c);box-shadow:var(--sh);font:inherit;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--a);cursor:pointer;text-decoration:none;white-space:nowrap}
+.tb .pill{height:40px;padding:0 16px}
+.card .pill{background:var(--bg)}
+select,input[type=text],input[type=number],input[type=password]{font:inherit;font-size:13px;color:var(--f);background:var(--c);border:1px solid var(--ln);border-radius:10px;padding:7px 12px;transition:border-color .12s;min-width:0}
+select{cursor:pointer;max-width:62%}
+input[type=text],input[type=number],input[type=password]{width:210px}
+select:hover,input[type=text]:hover,input[type=number]:hover,input[type=password]:hover{border-color:var(--m)}
+input::placeholder{color:var(--f);opacity:.6}
+input[type=checkbox]{flex:none;position:relative;width:44px;height:24px;margin:0;border-radius:12px;background:var(--trk);border:1px solid var(--ln);appearance:none;-webkit-appearance:none;cursor:pointer;transition:background .18s}
+input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 1px 3px #0000004d;transition:transform .18s}
+input[type=checkbox]:checked{background:var(--a);border-color:var(--a)}
+input[type=checkbox]:checked::before{transform:translateX(20px)}
+label:has(input[type=checkbox]){cursor:pointer}
+input[type=range]{display:block;width:100%;height:16px;margin:4px 0 0;background:transparent;appearance:none;-webkit-appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(var(--a),var(--a)) 0/var(--f,50%) 100% no-repeat,var(--trk)}
+input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:var(--trk)}
+input[type=range]::-moz-range-progress{height:5px;border-radius:3px;background:var(--a)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-4.5px;border-radius:50%;background:var(--a);border:0}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--a);border:0}
+.sw{display:flex;align-items:center;gap:10px;margin-top:4px}
+.sw input[type=range]{flex:1;margin:0}
+.sw button{display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;background:none;font:inherit;font-size:18px;line-height:20px;color:var(--f);cursor:pointer;transition:color .12s}
+.sw button:hover{color:var(--a)}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+#result{margin-top:14px;font-size:12px;white-space:pre-wrap}
+#result.bad{font-weight:700}
+</style>
+</head>
+<body>
+<div class="w">
+  <header>
+    <h1>Settings</h1>
+    <div class="tb">
+      <button class="pill" id="svcbtn" type="button"></button>
+      <button class="pill" id="listen" type="button" title="Listen to the live audio in this page"></button>
+      <a class="pill" href="/"><svg class="s" viewBox="0 0 24 24" style="stroke-width:2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Status</a>
+      <button class="ib" id="theme" title="Switch theme" aria-label="Switch theme"><svg viewBox="0 0 20 20"><path d="M16.5 12.4A7 7 0 017.6 3.5a7 7 0 108.9 8.9z"/></svg></button>
+    </div>
+  </header>
+  <form id="f" autocomplete="off" class="card">
+    <h2 data-k="s-audio">Audio</h2>
+    <div>
+      <label>Input device<select id="device"></select></label>
+      <p class="n" id="devnote"></p>
+      <label title="“Unprocessed” or “Voice recognition” usually avoid the phone's automatic gain and noise suppression.">Capture source<select id="audioSource"></select></label>
+      <label title="Which microphone channel to use. Once an input has been tested in the app, only the options it was verified to support are shown.">Input channel<select id="channels"></select></label>
+      <label>Output channels<select id="outputChannels"></select></label>
+      <label>Sample rate<select id="sampleRate"></select></label>
+      <label>Output format<select id="format"><option value="pcm">PCM / WAV</option><option value="opus">Opus</option><option value="aac">AAC</option></select></label>
+      <div data-sl="gainDb" data-label="Gain" data-min="-20" data-max="30" data-unit=" dB" data-sign="1" data-title="Software gain, applied immediately. Clipping is prevented."></div>
+      <div data-sl="opusBitrateKbps" data-label="Opus bitrate" data-min="8" data-max="256" data-unit=" kbit/s"></div>
+      <div data-sl="opusComplexity" data-label="Opus complexity" data-min="0" data-max="10" data-title="Higher means better quality and more CPU."></div>
+      <div data-sl="aacBitrateKbps" data-label="AAC bitrate" data-min="16" data-max="320" data-unit=" kbit/s"></div>
+    </div>
+
+    <h2 data-k="s-rtsp">RTSP</h2>
+    <div>
+      <label>Enabled<input type="checkbox" id="rtspEnabled"></label>
+      <label>Port<input type="number" id="rtspPort" min="1024" max="65535"></label>
+      <label>Path<input type="text" id="rtspPath"></label>
+      <label>Require password<input type="checkbox" id="rtspAuth"></label>
+      <label>User<input type="text" id="rtspUser"></label>
+      <label>Password<input type="password" id="rtspPassword"></label>
+    </div>
+
+    <h2 data-k="s-http">HTTP</h2>
+    <div>
+      <label title="Changing this moves the web interface to the new port.">Port<input type="number" id="httpPort" min="1024" max="65535"></label>
+      <label title="Applies to this web interface and to the HTTP audio streams.">Require password<input type="checkbox" id="httpAuth"></label>
+      <label>User<input type="text" id="httpUser"></label>
+      <label>Password<input type="password" id="httpPassword"></label>
+      <p class="n">Without passwords, anyone on your Wi-Fi network can listen to the microphone and change these settings. Passwords use Digest authentication, so the password is not sent in clear, but the audio itself is not encrypted. Use only on a trusted private network.</p>
+    </div>
+
+    <h2 data-k="s-op">Operation</h2>
+    <div>
+      <label title="Helps stop Android suspending streaming while the screen is off. Slightly higher power use.">Keep device awake<input type="checkbox" id="keepAwake"></label>
+      <label title="Attempt to resume after a restart. Android 14+ may require one tap on a notification.">Start after reboot<input type="checkbox" id="startAfterReboot"></label>
+      <label>Start when the app is opened<input type="checkbox" id="autoStartOnLaunch"></label>
+      <label>Recover automatically<input type="checkbox" id="autoRecover"></label>
+      <div data-sl="recoveryMaxFastAttempts" data-label="Fast recovery attempts" data-min="1" data-max="50" data-title="Retries with growing delays, from 1 s up to 60 s."></div>
+      <label>Keep retrying every 5 minutes<input type="checkbox" id="recoverySlowRetry"></label>
+    </div>
+
+    <div class="bar">
+      <button type="submit" class="pill">Save</button>
+      <button type="button" class="pill" id="reset">Restore defaults</button>
+    </div>
+    <div id="result"></div>
+  </form>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+/* Preferences live on the phone (/api/ui) so every browser shows the same theme and sections.
+   localStorage is only a cache so the page paints correctly before the phone answers; the phone always wins. */
+const merge=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&a&&typeof a[k]==='object'?merge(a[k],b[k]):b[k];return o};
+const UI={
+  v:(()=>{try{return JSON.parse(localStorage.getItem('rtspmic.ui')||'{}')||{}}catch(e){return{}}})(),
+  q:{},t:0,
+  get(p,d){let o=this.v;for(const k of p.split('.')){if(o==null||typeof o!=='object'||!(k in o))return d;o=o[k]}return o},
+  set(p,val){
+    const ks=p.split('.');
+    for(const root of [this.v,this.q]){let o=root;ks.forEach((k,i)=>{if(i===ks.length-1)o[k]=val;else{if(!o[k]||typeof o[k]!=='object')o[k]={};o=o[k]}})}
+    this.cache();clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),400);
+  },
+  cache(){try{localStorage.setItem('rtspmic.ui',JSON.stringify(this.v))}catch(e){}},
+  async flush(){
+    if(!Object.keys(this.q).length)return;
+    const sent=this.q;this.q={};
+    try{
+      const r=await fetch('/api/ui',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(sent)});
+      if(r.status>=500)throw new Error('HTTP '+r.status);
+    }catch(e){this.q=merge(sent,this.q);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),5000)}
+  },
+  async sync(){
+    try{
+      const r=await fetch('/api/ui',{cache:'no-store'});if(!r.ok)return false;
+      this.v=merge(await r.json(),this.q);this.cache();return true;
+    }catch(e){return false}
+  }
+};
+const fill=el=>el.style.setProperty('--f',(el.value-el.min)/(el.max-el.min)*100+'%');
+const applyTheme=()=>document.documentElement.classList.toggle('l',UI.get('theme','d')==='l');
+$('theme').onclick=()=>{UI.set('theme',UI.get('theme','d')==='l'?'d':'l');applyTheme()};
+
+/* collapsible section headings */
+const sections={};
+document.querySelectorAll('h2[data-k]').forEach(h=>{
+  const body=h.nextElementSibling,label=h.textContent;let open=true;
+  h.tabIndex=0;h.setAttribute('role','button');
+  function set(o,save){
+    open=o;body.hidden=!o;h.textContent=(o?'▾ ':'▸ ')+label;h.setAttribute('aria-expanded',o);
+    if(save)UI.set('sections.'+h.dataset.k,o);
+  }
+  h.onclick=()=>set(!open,true);
+  h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.click()}};
+  sections[h.dataset.k]=set;
+  set(UI.get('sections.'+h.dataset.k,true),false);
+});
+const applySections=()=>Object.keys(sections).forEach(k=>sections[k](UI.get('sections.'+k,true),false));
+const syncUI=()=>UI.sync().then(ok=>{if(ok){applyTheme();applySections()}});
+
+/* stepper sliders */
+const slOpts={};
+function upd(el){
+  fill(el);const o=slOpts[el.id];
+  $(el.id+'V').textContent=(o.sign&&el.value>0?'+':'')+el.value+o.unit;
+}
+document.querySelectorAll('[data-sl]').forEach(h=>{
+  const d=h.dataset,id=d.sl;slOpts[id]={unit:d.unit||'',sign:!!d.sign};
+  h.innerHTML='<label for="'+id+'"><span>'+d.label+'</span><span class="v" id="'+id+'V"></span></label>'+
+    '<div class="sw"><button type="button" data-d="-1" aria-label="Decrease">−</button>'+
+    '<input type="range" id="'+id+'" min="'+d.min+'" max="'+d.max+'" step="1"><button type="button" data-d="1" aria-label="Increase">+</button></div>';
+  if(d.title)h.firstChild.title=d.title;
+  const el=$(id);
+  el.oninput=()=>upd(el);
+  h.querySelectorAll('button').forEach(b=>b.onclick=()=>{el.value=+el.value+ +b.dataset.d;upd(el)});
+});
+function setNum(id,v){const e=$(id);e.value=v;if(slOpts[id])upd(e)}
+
+/* ------------------------------------------------------------- settings */
+let cfg=null,devs=null;
+function opt(sel,value,text){const o=document.createElement('option');o.value=value;o.textContent=text;sel.appendChild(o)}
+function devKey(d){return d.type+'|'+d.name+'|'+(d.address||'')}
+function currentDevice(){return devs.devices.find(d=>devKey(d)===$('device').value)}
+function rebuildChannelOptions(){
+  const d=currentDevice(),rate=+$('sampleRate').value;
+  let stereoOk=true,monoOk=true;
+  if(d&&d.verified){const r=d.rates.find(x=>x.rate===rate);if(r){stereoOk=r.stereo;monoOk=r.mono}}
+  else if(d&&d.reportedChannelCounts.length){stereoOk=d.reportedChannelCounts.indexOf(2)>=0}
+  const sel=$('channels'),keep=sel.value||cfg.input.channels;sel.textContent='';
+  if(monoOk)opt(sel,'mono','Mono (single microphone)');
+  if(stereoOk){opt(sel,'left','Stereo device: left only');opt(sel,'right','Stereo device: right only');opt(sel,'both','Stereo device: both channels')}
+  if(!sel.options.length)opt(sel,'mono','Mono');
+  sel.value=keep;if(sel.value!==keep)sel.selectedIndex=0;
+  rebuildOutput();
+}
+function rebuildOutput(){
+  const sel=$('outputChannels'),keep=sel.value||String(cfg.audio.outputChannels);sel.textContent='';
+  opt(sel,'1','Mono');
+  if($('channels').value==='both')opt(sel,'2','Stereo');
+  sel.value=keep;if(sel.value!==keep)sel.selectedIndex=0;
+}
+function rebuildRates(){
+  const sel=$('sampleRate'),fmt=$('format').value,keep=sel.value||String(cfg.audio.sampleRate);sel.textContent='';
+  const d=currentDevice();
+  [8000,12000,16000,22050,24000,32000,44100,48000].forEach(r=>{
+    if(fmt==='opus'&&[8000,12000,16000,24000,48000].indexOf(r)<0)return;
+    if(fmt!=='aac'&&r%50!==0&&fmt==='pcm')return;
+    if(d&&d.verified){const c=d.rates.find(x=>x.rate===r);if(c&&!c.mono&&!c.stereo)return}
+    opt(sel,String(r),r+' Hz');
+  });
+  sel.value=keep;if(sel.value!==keep)sel.value='48000';
+}
+async function load(){
+  const rc=await fetch('/api/config',{cache:'no-store'});cfg=await rc.json();
+  const rd=await fetch('/api/devices',{cache:'no-store'});devs=await rd.json();
+  const dev=$('device');dev.textContent='';
+  // "Automatic" = built-in mic with no specific name/position: Android picks the mic. Always offered first.
+  devs.devices.unshift({type:15,name:'',address:'',label:'Built-in mic (automatic)',verified:false,rates:[],reportedChannelCounts:[1]});
+  const want=cfg.input.deviceType+'|'+cfg.input.deviceName+'|'+(cfg.input.deviceAddress||'');
+  // The saved choice is not connected right now: keep it selectable so saving does not silently change it.
+  if(!devs.devices.some(d=>devKey(d)===want))devs.devices.push({type:cfg.input.deviceType,name:cfg.input.deviceName,address:cfg.input.deviceAddress||'',
+    label:(cfg.input.deviceType===-1?'System default':'Saved input'+(cfg.input.deviceName?': '+cfg.input.deviceName:''))+' (not connected)',verified:false,rates:[],reportedChannelCounts:[1]});
+  devs.devices.forEach(d=>opt(dev,devKey(d),d.label+(d.verified?' · verified':'')));
+  dev.value=want;if(dev.value!==want&&dev.options.length)dev.selectedIndex=0;
+  $('devnote').textContent=devs.devices.some(d=>d.verified)?'':'Input capabilities have not been verified yet. Open Settings > Audio > Test inputs in the app, with monitoring stopped.';
+  $('devnote').hidden=!$('devnote').textContent;
+  const src=$('audioSource');src.textContent='';
+  devs.audioSources.forEach(s=>opt(src,s,{mic:'Standard microphone',unprocessed:'Unprocessed (raw)',voice_recognition:'Voice recognition'}[s]||s));
+  src.value=cfg.input.audioSource;
+  $('format').value=cfg.audio.format;rebuildRates();rebuildChannelOptions();
+  $('channels').value=cfg.input.channels;rebuildOutput();$('outputChannels').value=String(cfg.audio.outputChannels);
+  ['gainDb','opusBitrateKbps','opusComplexity','aacBitrateKbps'].forEach(k=>setNum(k,cfg.audio[k]));
+  $('rtspEnabled').checked=cfg.rtsp.enabled;$('rtspPort').value=cfg.rtsp.port;$('rtspPath').value=cfg.rtsp.path;
+  $('rtspAuth').checked=cfg.rtsp.authEnabled;$('rtspUser').value=cfg.rtsp.user;
+  $('rtspPassword').placeholder=cfg.rtsp.passwordSet?'Stored; leave blank to keep':'Not set';
+  $('httpPort').value=cfg.http.port;$('httpAuth').checked=cfg.http.authEnabled;$('httpUser').value=cfg.http.user;
+  $('httpPassword').placeholder=cfg.http.passwordSet?'Stored; leave blank to keep':'Not set';
+  ['keepAwake','startAfterReboot','autoStartOnLaunch','autoRecover','recoverySlowRetry'].forEach(k=>{$(k).checked=cfg.operation[k]});
+  setNum('recoveryMaxFastAttempts',cfg.operation.recoveryMaxFastAttempts);
+}
+$('device').onchange=()=>{rebuildRates();rebuildChannelOptions()};
+$('sampleRate').onchange=rebuildChannelOptions;
+$('format').onchange=()=>{rebuildRates();rebuildChannelOptions()};
+$('channels').onchange=rebuildOutput;
+function show(text,good){const r=$('result');r.textContent=text;r.className=good?'':'bad'}
+$('f').onsubmit=async ev=>{
+  ev.preventDefault();
+  const d=currentDevice();
+  const body={
+    input:{deviceType:d?d.type:-1,deviceName:d?d.name:'',deviceAddress:d?d.address:'',audioSource:$('audioSource').value,channels:$('channels').value},
+    audio:{sampleRate:+$('sampleRate').value,outputChannels:+$('outputChannels').value,gainDb:+$('gainDb').value,format:$('format').value,
+      opusBitrateKbps:+$('opusBitrateKbps').value,opusComplexity:+$('opusComplexity').value,aacBitrateKbps:+$('aacBitrateKbps').value},
+    rtsp:{enabled:$('rtspEnabled').checked,port:+$('rtspPort').value,path:$('rtspPath').value,authEnabled:$('rtspAuth').checked,user:$('rtspUser').value},
+    http:{port:+$('httpPort').value,authEnabled:$('httpAuth').checked,user:$('httpUser').value},
+    operation:{keepAwake:$('keepAwake').checked,startAfterReboot:$('startAfterReboot').checked,autoStartOnLaunch:$('autoStartOnLaunch').checked,
+      autoRecover:$('autoRecover').checked,recoveryMaxFastAttempts:+$('recoveryMaxFastAttempts').value,recoverySlowRetry:$('recoverySlowRetry').checked}
+  };
+  if($('rtspPassword').value)body.rtsp.password=$('rtspPassword').value;
+  if($('httpPassword').value)body.http.password=$('httpPassword').value;
+  try{
+    const r=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await r.json();
+    if(r.ok){
+      show('Saved. '+(j.applied||[]).join('; '),true);
+      $('rtspPassword').value='';$('httpPassword').value='';
+      if(+$('httpPort').value!==+location.port)show('Saved. The web interface is moving to port '+$('httpPort').value+'; reload from the new address in a moment.',true);
+      else setTimeout(load,1200);
+    }else show((j.error||'Failed')+'\n'+(j.details||[]).join('\n'),false);
+  }catch(e){show('Request failed: '+e.message,false)}
+};
+$('reset').onclick=async()=>{
+  if(!confirm('Restore ALL settings to their defaults? Stored passwords are removed.'))return;
+  const r=await fetch('/api/config/reset',{method:'POST'});
+  show(r.ok?'Defaults restored.':'Failed: HTTP '+r.status,r.ok);setTimeout(load,1500);
+  if(r.ok){UI.q={};UI.v={};UI.cache();applyTheme();applySections()}
+};
+syncUI();
+load().catch(e=>show('Could not load settings: '+e.message,false));
+
+/* ------------------------------------------------- toolbar: stream control + listen live
+   Same behaviour as the status page. Playback lives in the page, so it stops when you navigate to another page. */
+const PAUSE='<svg class="s" viewBox="0 0 24 24" style="stroke-width:2"><path d="M8 5v14M16 5v14"/></svg>';
+const PLAY='<svg class="s" viewBox="0 0 24 24" style="fill:currentColor;stroke-width:1.5"><path d="M7 4l12 8-12 8z"/></svg>';
+const EAR='<svg class="s" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0118 0v6M21 19a2 2 0 01-2 2h-1a2 2 0 01-2-2v-3a2 2 0 012-2h3zM3 19a2 2 0 002 2h1a2 2 0 002-2v-3a2 2 0 00-2-2H3z"/></svg>';
+const STOP='<svg class="s" viewBox="0 0 24 24" style="stroke-width:2"><path d="M6 6h12v12H6z"/></svg>';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let paused=false,svcState='';
+function syncSvc(){
+  const b=$('svcbtn'),idle=svcState==='stopped'||svcState==='error';
+  const t=(paused?'Resume':idle?'Start':'Pause')+' stream';
+  b.innerHTML=(t.startsWith('Pause')?PAUSE:PLAY)+t;b.title=t;b.setAttribute('aria-label',t);
+}
+async function pollSvc(){
+  try{
+    const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)return;
+    const s=await r.json();paused=s.service.paused;svcState=s.service.state;syncSvc();
+  }catch(e){}
+}
+async function toggleStreaming(start){
+  try{await fetch(start?'/api/streaming/start':'/api/streaming/stop',{method:'POST'})}catch(e){}
+  setTimeout(pollSvc,600);
+}
+$('svcbtn').onclick=()=>toggleStreaming(paused||svcState==='stopped'||svcState==='error');
+syncSvc();pollSvc();setInterval(pollSvc,3000);
+
+let ac=null,lon=false,lgen=0,lctl=null;
+function setListen(label){
+  $('listen').innerHTML=(lon?STOP:EAR)+label;
+  $('listen').classList.toggle('on',lon);
+}
+async function playPump(reader,g){
+  let head=new Uint8Array(0),carry=new Uint8Array(0),started=false,ch=0,rate=0,next=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done||g!==lgen)return;
+    let chunk=value;
+    if(!started){
+      const m=new Uint8Array(head.length+chunk.length);m.set(head);m.set(chunk,head.length);
+      if(m.length<44){head=m;continue}
+      const dv=new DataView(m.buffer);
+      const tag=(o,s)=>String.fromCharCode(m[o],m[o+1],m[o+2],m[o+3])===s;
+      if(!tag(0,'RIFF')||!tag(8,'WAVE')||dv.getUint16(34,true)!==16)throw new Error('Unexpected audio format');
+      ch=dv.getUint16(22,true);rate=dv.getUint32(24,true);started=true;head=null;
+      setListen('Stop listening');
+      chunk=m.subarray(44);
+    }
+    if(carry.length){const m=new Uint8Array(carry.length+chunk.length);m.set(carry);m.set(chunk,carry.length);chunk=m}
+    const fb=ch*2,n=Math.floor(chunk.length/fb);
+    carry=chunk.slice(n*fb);
+    if(!n)continue;
+    const dv=new DataView(chunk.buffer,chunk.byteOffset,chunk.byteLength);
+    const buf=ac.createBuffer(ch,n,rate),chans=[];
+    for(let c=0;c<ch;c++)chans.push(buf.getChannelData(c));
+    for(let i=0,o=0;i<n;i++)for(let c=0;c<ch;c++,o+=2)chans[c][i]=dv.getInt16(o,true)/32768;
+    const now=ac.currentTime;
+    if(next<now+.02)next=now+.15;          // start, or recover after an underrun
+    else if(next>now+1.5)continue;         // far ahead of real time: drop rather than build up delay
+    const src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.start(next);
+    next+=n/rate;
+  }
+}
+async function listenLoop(g){
+  while(lon&&g===lgen){
+    lctl=new AbortController();
+    try{
+      setListen('Connecting…');
+      const r=await fetch('/stream.wav',{cache:'no-store',signal:lctl.signal});
+      if(!r.ok)throw new Error(r.status===503?'Streaming is paused':'HTTP '+r.status);
+      await playPump(r.body.getReader(),g);
+      if(lon&&g===lgen)throw new Error('Stream ended');
+    }catch(e){
+      if(!lon||g!==lgen)break;
+      setListen('Retrying…');await sleep(3000);
+    }
+  }
+}
+function listenStart(){
+  if(lon)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){setListen('Not supported');setTimeout(()=>setListen('Listen live'),3000);return}
+  lon=true;listenLoop(++lgen);
+}
+function listenStop(){
+  lgen++;lon=false;if(lctl)lctl.abort();
+  if(ac){ac.close();ac=null}
+  setListen('Listen live');
+}
+$('listen').onclick=()=>lon?listenStop():listenStart();
+setListen('Listen live');
+</script>
+</body>
+</html>

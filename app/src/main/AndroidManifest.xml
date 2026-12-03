@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Permission footprint (see docs/PERMISSIONS.md for the full rationale):
+        every entry below is used by the code; nothing is requested "just in case".
+    -->
+
+    <!-- Runtime permission: microphone capture. Requested when the user first starts monitoring. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Normal permission: the RTSP and HTTP servers listen on sockets. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Normal permission: detect Wi-Fi loss / reconnection / IP changes (ConnectivityManager callbacks). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Normal permission, Android 7-9 only: read the Wi-Fi signal strength (RSSI) for the web UI's phone status.
+         Android 10+ provides it without any permission, so it is not declared there. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" android:maxSdkVersion="28" />
+    <!-- Normal permission: partial wake lock + Wi-Fi lock so audio keeps flowing with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Normal permissions, Android 9+ / 14+: required to run a microphone foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Runtime permission on Android 13+ only: lets the status notification be displayed. Optional. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Normal permission: optional resume-after-reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- The microphone is the only hardware feature we need; touchscreen etc. are not required. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".SettingsActivity" android:exported="false"
+            android:label="@string/title_settings" android:parentActivityName=".MainActivity" />
+        <activity android:name=".PermissionsActivity" android:exported="false"
+            android:label="@string/title_permissions" android:parentActivityName=".MainActivity" />
+        <activity android:name=".LogActivity" android:exported="false"
+            android:label="@string/title_log" android:parentActivityName=".MainActivity" />
+
+        <service
+            android:name=".MonitoringService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

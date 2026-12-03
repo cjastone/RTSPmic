@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    RELEASE-CHECK TEST BUILD ONLY (never distributed). Exports the monitoring service so it can be started from `adb shell am start-foreground-service`
+    during testing. The release manifest keeps it exported="false" so no other app can start the microphone service.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service
+            android:name="org.rtspmic.app.MonitoringService"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>

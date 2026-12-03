@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    DEBUG BUILDS ONLY. Exports the monitoring service so it can be started from `adb shell am start-foreground-service`
+    during testing. The release manifest keeps it exported="false" so no other app can start the microphone service.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service
+            android:name="org.rtspmic.app.MonitoringService"
+            android:exported="true"
+            tools:replace="android:exported" />
+        <!-- Lets the screens be opened with `adb shell am start -n` for smoke tests (no UI scraping needed to reach them). -->
+        <activity android:name="org.rtspmic.app.SettingsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name="org.rtspmic.app.PermissionsActivity" android:exported="true" tools:replace="android:exported" />
+        <activity android:name="org.rtspmic.app.LogActivity" android:exported="true" tools:replace="android:exported" />
+    </application>
+</manifest>

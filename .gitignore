@@ -1,0 +1,11 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+signing/
+keystore.properties
+*-debug.apk
+docs/UI-SPEC.md
+docs/TESTING.md

@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTSPmic</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2380AB3F'/%3E%3Cpath fill='%23fff' d='M28.086 30.768a3.914 3.914 0 1 0 7.828 0a3.914 3.914 0 1 0 -7.828 0z M30.24 46.256H33.76V54H30.24z M22.848 53.296H41.152V56.816H22.848z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='3.52' stroke-linecap='round' d='M16.541 15.363A21.824 21.824 0 0 1 47.459 15.363 M20.667 20.419A15.347 15.347 0 0 1 43.333 20.419 M24.885 25.542A8.828 8.828 0 0 1 39.115 25.542 M16.16 30.768A15.84 15.84 0 0 0 47.84 30.768'/%3E%3C/svg%3E">
+<script>try{if(JSON.parse(localStorage.getItem('rtspmic.ui')||'{}').theme==='l')document.documentElement.classList.add('l')}catch(e){}</script>
+<style>
+:root{--bg:#0e0f13;--c:#181a21;--f:#8b90a0;--m:#8b90a0;--ln:#2a2d38;--trk:#343845;--dz:#0e0f13;--sh:0 2px 8px #0003;--a:#3FAE6A;color-scheme:dark}
+:root.l{--bg:#f2f3f7;--c:#fff;--f:#6a6f80;--m:#6a6f80;--ln:#dcdfe8;--trk:#d0d4e0;--dz:#f2f3f7;--sh:0 2px 8px #0000001a;--a:#1F8A3B;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:14px 14px 40px;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--f)}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+:disabled{opacity:.35}
+svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+svg.s{width:15px;height:15px}svg.x{width:12px;height:12px}
+.w{max-width:720px;margin:0 auto}
+/* Top of the page: title (left) and the toolbar share the first row; the status text sits right-aligned under them.
+   Narrow screens: title + status on one row, toolbar in the flow below. */
+header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:0 0 14px 6px}
+h1{order:1;flex:1 1 auto;margin:0;font:700 33px/40px "Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;color:#e8eaf0}:root.l h1{color:#14161c}
+.sl{order:2;margin-left:auto;display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px 14px}
+.st{font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--f)}
+.st.ok{color:var(--a)}
+.wn{display:inline-flex;align-items:center;gap:6px;font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--f)}
+.card{background:var(--c);border-radius:20px;box-shadow:var(--sh);padding:20px;margin-bottom:16px}
+h2{display:flex;justify-content:space-between;gap:10px;margin:14px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--a);cursor:pointer;user-select:none}
+h2:first-child{margin-top:0}
+h2 span{text-transform:none;letter-spacing:0;color:var(--f);font-weight:400}
+label,.r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px;font-size:13px}
+.r{margin-top:5px}
+h2+div>:first-child{margin-top:11px}
+input[type=checkbox]{flex:none;position:relative;width:44px;height:24px;margin:0;border-radius:12px;background:var(--trk);border:1px solid var(--ln);appearance:none;-webkit-appearance:none;cursor:pointer;transition:background .18s}
+input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 1px 3px #0000004d;transition:transform .18s}
+input[type=checkbox]:checked{background:var(--a);border-color:var(--a)}
+input[type=checkbox]:checked::before{transform:translateX(20px)}
+label:has(input[type=checkbox]){cursor:pointer}
+.v{min-width:0;text-align:right;overflow-wrap:anywhere;white-space:pre-line;font-variant-numeric:tabular-nums}
+.tb{order:3;flex:1 0 100%;z-index:5;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
+@media(min-width:720px){h1{flex-basis:100%}.sl{margin-top:8px}.tb{position:fixed;top:14px;right:14px;flex:none;max-width:calc(100% - 28px)}}
+/* Wide enough for the floating toolbar to clear the card: title and status share one row, so both sit centred in the
+   band between the top of the screen and the top of the card (14px above and below), level with the toolbar. */
+@media(min-width:1800px){h1{flex-basis:auto}.sl{margin-top:0}}
+.ib{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:var(--c);color:var(--f);box-shadow:var(--sh);cursor:pointer;transition:color .12s}
+.ib:hover,.ib.on{color:var(--a)}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border:0;border-radius:20px;background:var(--c);box-shadow:var(--sh);font:inherit;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--a);cursor:pointer;text-decoration:none;white-space:nowrap}
+.tb .pill{height:40px;padding:0 16px}
+.card .pill{background:var(--bg)}
+select{font:inherit;font-size:13px;color:var(--f);background:var(--c);border:1px solid var(--ln);border-radius:10px;padding:9px 12px;cursor:pointer;transition:border-color .12s}
+select:hover{border-color:var(--m)}
+.well{background:var(--dz);border:1px solid var(--ln);border-radius:10px;padding:10px}
+pre.well{margin:12px 0 0;font:11px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;max-height:260px;overflow:auto}
+.cw{position:relative}
+canvas{display:block;width:100%;height:240px;border-radius:4px}
+#ov{position:absolute;left:0;top:0;pointer-events:none}
+.bar{display:flex;align-items:center;gap:12px;margin-top:14px}
+.bar .n{font-size:12px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+input[type=range]{display:block;width:100%;height:16px;margin:4px 0 0;background:transparent;appearance:none;-webkit-appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(var(--a),var(--a)) 0/var(--f,50%) 100% no-repeat,var(--trk)}
+input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:var(--trk)}
+input[type=range]::-moz-range-progress{height:5px;border-radius:3px;background:var(--a)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-4.5px;border-radius:50%;background:var(--a);border:0}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--a);border:0}
+</style>
+</head>
+<body>
+<div class="w">
+  <header>
+    <h1>RTSPmic</h1>
+    <div class="sl"><span class="st" id="state">…</span><span class="wn" id="msg" hidden></span></div>
+    <div class="tb">
+      <button class="pill" id="svcbtn" type="button"></button>
+      <button class="pill" id="listen" type="button" title="Listen to the live audio in this page"></button>
+      <a class="pill" href="/settings"><svg class="s" viewBox="0 0 24 24" style="stroke-width:2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>Settings</a>
+      <button class="ib" id="theme" title="Switch theme" aria-label="Switch theme"><svg viewBox="0 0 20 20"><path d="M16.5 12.4A7 7 0 017.6 3.5a7 7 0 108.9 8.9z"/></svg></button>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2 data-k="svc">Service</h2>
+    <div id="svc"></div>
+    <h2 data-k="mic">Microphone</h2>
+    <div id="mic"></div>
+    <h2 data-k="rtsp">RTSP</h2>
+    <div id="rtsp"></div>
+    <h2 data-k="http">HTTP</h2>
+    <div id="http"></div>
+    <h2 data-k="dev">Hardware status</h2>
+    <div id="dev"></div>
+    <h2 data-k="ev">Recent errors and recovery events</h2>
+    <div><pre class="well" id="events"></pre></div>
+  </div>
+
+  <div class="card">
+    <h2 data-k="sp" id="sph">Spectrum analyser</h2>
+    <div>
+      <label>Frequency scale<input type="checkbox" id="scale"></label>
+      <label>Horizontal gridlines<input type="checkbox" id="grid"></label>
+      <div class="bar">
+        <button class="pill" id="run" type="button"></button>
+        <span class="n" id="spn"></span>
+      </div>
+      <div class="well" style="margin-top:14px"><div class="cw"><canvas id="cv" width="640" height="256"></canvas><canvas id="ov"></canvas></div></div>
+      <label for="flo"><span>Frequency range</span><span class="v" id="frv"></span></label>
+      <div class="two"><input type="range" id="flo" min="0" max="24000" step="100" aria-label="Lowest frequency"><input type="range" id="fhi" min="0" max="24000" step="100" aria-label="Highest frequency"></div>
+      <label>Color map<select id="cm"></select></label>
+      <label for="gain"><span>Gain</span><span class="v" id="gv"></span></label>
+      <input type="range" id="gain" min="-20" max="40" step="1">
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+/* Preferences live on the phone (/api/ui) so every browser shows the same theme, sections and analyser settings.
+   localStorage is only a cache so the page paints correctly before the phone answers; the phone always wins. */
+const merge=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&a&&typeof a[k]==='object'?merge(a[k],b[k]):b[k];return o};
+const UI={
+  v:(()=>{try{return JSON.parse(localStorage.getItem('rtspmic.ui')||'{}')||{}}catch(e){return{}}})(),
+  q:{},t:0,
+  get(p,d){let o=this.v;for(const k of p.split('.')){if(o==null||typeof o!=='object'||!(k in o))return d;o=o[k]}return o},
+  set(p,val){
+    const ks=p.split('.');
+    for(const root of [this.v,this.q]){let o=root;ks.forEach((k,i)=>{if(i===ks.length-1)o[k]=val;else{if(!o[k]||typeof o[k]!=='object')o[k]={};o=o[k]}})}
+    this.cache();clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),400);
+  },
+  cache(){try{localStorage.setItem('rtspmic.ui',JSON.stringify(this.v))}catch(e){}},
+  async flush(){
+    if(!Object.keys(this.q).length)return;
+    const sent=this.q;this.q={};
+    try{
+      const r=await fetch('/api/ui',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(sent)});
+      if(r.status>=500)throw new Error('HTTP '+r.status);       // a 4xx means the phone rejected the values: do not resend them forever
+    }catch(e){this.q=merge(sent,this.q);clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),5000)}
+  },
+  async sync(){
+    try{
+      const r=await fetch('/api/ui',{cache:'no-store'});if(!r.ok)return false;
+      this.v=merge(await r.json(),this.q);this.cache();return true;
+    }catch(e){return false}
+  }
+};
+const WARN='<svg class="x" viewBox="0 0 24 24"><path d="M12 3 22 20H2zM12 10v5M12 17.5v.5"/></svg>';
+const PAUSE='<svg class="s" viewBox="0 0 24 24" style="stroke-width:2"><path d="M8 5v14M16 5v14"/></svg>';
+const PLAY='<svg class="s" viewBox="0 0 24 24" style="fill:currentColor;stroke-width:1.5"><path d="M7 4l12 8-12 8z"/></svg>';
+const EAR='<svg class="s" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0118 0v6M21 19a2 2 0 01-2 2h-1a2 2 0 01-2-2v-3a2 2 0 012-2h3zM3 19a2 2 0 002 2h1a2 2 0 002-2v-3a2 2 0 00-2-2H3z"/></svg>';
+const STOP='<svg class="s" viewBox="0 0 24 24" style="stroke-width:2"><path d="M6 6h12v12H6z"/></svg>';
+const fill=el=>el.style.setProperty('--f',(el.value-el.min)/(el.max-el.min)*100+'%');
+
+/* theme */
+const applyTheme=()=>document.documentElement.classList.toggle('l',UI.get('theme','d')==='l');
+$('theme').onclick=()=>{UI.set('theme',UI.get('theme','d')==='l'?'d':'l');applyTheme()};
+
+/* collapsible section headings */
+const sections={};
+document.querySelectorAll('h2[data-k]').forEach(h=>{
+  const body=h.nextElementSibling,label=h.textContent;
+  h.textContent=label;                       // single text node; its "▾ "/"▸ " prefix is rewritten on toggle
+  h.tabIndex=0;h.setAttribute('role','button');
+  const s=sections[h.dataset.k]={open:true,onchange:null};
+  function set(open,save){
+    const changed=open!==s.open;
+    s.open=open;body.hidden=!open;h.firstChild.nodeValue=(open?'▾ ':'▸ ')+label;h.setAttribute('aria-expanded',open);
+    if(save)UI.set('sections.'+h.dataset.k,open);
+    if(changed&&s.onchange)s.onchange(open);
+  }
+  h.onclick=()=>set(!s.open,true);
+  h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.click()}};
+  s.set=set;
+  set(UI.get('sections.'+h.dataset.k,true),false);
+});
+const applySections=()=>Object.keys(sections).forEach(k=>sections[k].set(UI.get('sections.'+k,true),false));
+
+/* ---------------------------------------------------------------- status */
+function rows(id,a){
+  const el=$(id);el.textContent='';
+  a.forEach(r=>{
+    const d=document.createElement('div');d.className='r';
+    const l=document.createElement('span');l.textContent=r[0];
+    const v=document.createElement('span');v.className='v';
+    if(r[2]){v.className+=' wn';v.innerHTML=WARN;v.appendChild(document.createTextNode(r[1]))}
+    else v.textContent=r[1]==null?'–':String(r[1]);
+    d.append(l,v);el.appendChild(d);
+  });
+}
+const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+function dur(s){
+  s=Math.floor(s||0);
+  const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+  return(d?d+'d ':'')+(h||d?h+'h ':'')+m+'m '+(s%60)+'s';
+}
+const clients=list=>list.length?list.map(c=>c.remote+' · '+c.detail).join('\n'):'None';
+const GB=1073741824,gb=b=>(b/GB).toFixed(1);
+function renderDevice(d){
+  if(!d){rows('dev',[['Hardware status','Not available']]);return}
+  const a=[],b=d.battery,c=d.cpu,m=d.memory,st=d.storage,p=d.power;
+  if(b){
+    const plug=b.plugged&&b.plugged!=='none'?' · '+({ac:'AC',usb:'USB',wireless:'Wireless'}[b.plugged]||b.plugged):'';
+    const low=b.percent!=null&&b.percent<=15&&b.state!=='charging'&&b.state!=='full';
+    a.push(['Battery',(b.percent==null?'–':b.percent+'%')+' · '+cap(b.state)+plug,low]);
+    if(b.temperatureC!=null)a.push(['Battery temperature',b.temperatureC.toFixed(1)+' °C',b.temperatureC>=45]);
+    a.push(['Battery health',cap(b.health),b.health!=='good'&&b.health!=='unknown']);
+    if(b.voltageMv!=null)a.push(['Battery voltage',(b.voltageMv/1000).toFixed(2)+' V']);
+  }
+  if(c){
+    if(c.thermalStatus!=null)a.push(['Thermal state',cap(c.thermalStatus),['moderate','severe','critical','emergency','shutdown'].includes(c.thermalStatus)]);
+    a.push(['App CPU',c.appPercent==null?null:c.appPercent+'%']);
+    if(c.systemPercent!=null)a.push(['System CPU',c.systemPercent+'%']);
+    a.push(['CPU cores',c.cores+(c.maxFreqMhz?' · up to '+(c.maxFreqMhz/1000).toFixed(2)+' GHz':'')]);
+  }
+  if(m){
+    const used=m.totalBytes-m.availableBytes;
+    a.push(['Memory',gb(used)+' of '+gb(m.totalBytes)+' GB used · '+Math.round(used*100/m.totalBytes)+'%',m.lowMemory]);
+    a.push(['App memory',Math.round(m.appPssKb/1024)+' MB']);
+  }
+  if(st)a.push(['Storage',gb(st.freeBytes)+' GB free of '+gb(st.totalBytes)+' GB']);
+  if(p){
+    a.push(['Screen',p.screenOn?'On':'Off']);
+    a.push(['Power saver',p.powerSave?'On':'Off',p.powerSave]);
+    a.push(['Battery optimisation',p.batteryOptimisationExempt?'Exempt':'Not exempt',!p.batteryOptimisationExempt]);
+  }
+  if(d.wifiSignalDbm!=null){const q=d.wifiSignalDbm;a.push(['Wi-Fi signal',q+' dBm ('+(q>=-50?'excellent':q>=-60?'good':q>=-70?'ok':'poor')+')'])}
+  a.push(['Phone uptime',dur(d.uptimeSeconds)]);
+  rows('dev',a);
+}
+let paused=false,svcState='';
+function warn(text){const m=$('msg');m.hidden=!text;m.innerHTML=text?WARN:'';if(text)m.appendChild(document.createTextNode(text))}
+async function refresh(){
+  try{
+    const r=await fetch('/api/status',{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const s=await r.json();
+    $('state').textContent=s.service.state;
+    $('state').classList.toggle('ok',s.service.state==='streaming'&&!s.service.paused);
+    paused=s.service.paused;svcState=s.service.state;
+    syncSvc();
+    rows('svc',[['State',cap(s.service.state)],['Detail',s.service.detail],['Service uptime',dur(s.service.uptimeSeconds)],
+      ['Streaming uptime',dur(s.service.streamingUptimeSeconds)],['Recoveries',s.service.recoveries],
+      ['App version',s.service.version]]);
+    const m=s.microphone,o=s.output;
+    const mic=[['Microphone',cap(m.state)]];
+    if(m.silent)mic.push(['Signal','Silent',true]);
+    mic.push(m.permissionGranted?['Permission','Granted']:['Permission','Missing',true]);
+    mic.push(['Selected input',m.selectedInput],['Active input',m.activeInput==null?null:m.activeInput+(m.usingFallbackInput?' · fallback':'')],
+      ['Sample rate',m.sampleRate?m.sampleRate+' Hz':null],
+      ['Channels',m.sampleRate?m.captureChannels+' captured · '+m.channelSelection+' · '+m.outputChannels+' output':null],
+      ['Output format',o.format.toUpperCase()],['Gain',o.gainDb+' dB'],['Capture uptime',dur(m.captureUptimeSeconds)],['Suspected overruns',m.suspectedOverruns]);
+    rows('mic',mic);
+    rows('rtsp',[['State',s.rtsp.enabled?cap(s.rtsp.state):'Disabled'],['URL',s.rtsp.url],['Authentication',s.rtsp.authEnabled?'On':'Off'],['Clients',clients(s.rtsp.clients)]]);
+    rows('http',[['State',cap(s.http.state)],['URL',s.http.url],['Authentication',s.http.authEnabled?'On':'Off'],['Clients',clients(s.http.streamClients)]]);
+    renderDevice(s.device);
+    /* Rewriting the text node every poll destroys any selection inside it, so only touch it when the text really
+       changed, and not at all while the user is holding a selection in the log (it catches up once they let go). */
+    const ev=$('events'),evText=s.recentEvents.join('\n')||'No errors recorded.',sel=getSelection();
+    if(ev.textContent!==evText&&!(sel&&!sel.isCollapsed&&ev.contains(sel.anchorNode)))ev.textContent=evText;
+    warn('');
+  }catch(e){warn('Cannot reach the device: '+e.message)}
+}
+async function toggleStreaming(start){
+  try{
+    const r=await fetch(start?'/api/streaming/start':'/api/streaming/stop',{method:'POST'});
+    if(!r.ok)warn('Request failed: HTTP '+r.status);
+  }catch(e){warn('Request failed: '+e.message)}
+  setTimeout(refresh,600);
+}
+/* toolbar transport: Start (not running) / Pause (streaming) / Resume (paused) */
+function syncSvc(){
+  const b=$('svcbtn'),idle=svcState==='stopped'||svcState==='error';
+  const t=(paused?'Resume':idle?'Start':'Pause')+' stream';
+  b.innerHTML=(t.startsWith('Pause')?PAUSE:PLAY)+t;b.title=t;b.setAttribute('aria-label',t);
+}
+$('svcbtn').onclick=()=>toggleStreaming(paused||svcState==='stopped'||svcState==='error');
+syncSvc();
+refresh();setInterval(refresh,2000);
+
+/* -------------------------------------------------------------- spectrum
+   Reads the live 16-bit WAV stream (/stream.wav), runs a Hann-windowed FFT and scrolls a spectrogram.
+   The dB history is kept so frequency range, colour map and gain re-colour everything already on screen. */
+const N=2048,W=640,H=256,COLS=40,FLOOR=-110,SPAN=90,MINSPAN=500;
+const CMAPS={
+  Inferno:'000004 1b0c41 4a0c6b 781c6d a52c60 cf4446 ed6925 fb9b06 f7d13d fcffa4',
+  Magma:'000004 140e36 3b0f70 641a80 8c2981 b73779 de4968 f7705c fe9f6d fecf92 fcfdbf',
+  Viridis:'440154 482878 3e4989 31688e 26828e 1f9e89 35b779 6ece58 b5de2b fde725',
+  Grayscale:'000000 ffffff'
+};
+const cv=$('cv'),cx=cv.getContext('2d'),colImg=cx.createImageData(1,H);
+const DEF={lo:0,hi:15000,gain:-20,cm:'Inferno',scale:false,grid:false};   // gain starts at the slider's lowest setting
+let prefs={...DEF};
+function loadPrefs(){
+  prefs={...DEF,...UI.get('analyser',{})};
+  if(!CMAPS[prefs.cm])prefs.cm=DEF.cm;
+}
+loadPrefs();
+let lut=null,rate=0,nyq=24000,hist=[];
+function buildLut(){
+  const s=CMAPS[prefs.cm].split(' ').map(h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16)));
+  lut=new Uint8Array(768);
+  for(let i=0;i<256;i++){
+    const p=i/255*(s.length-1),k=Math.min(Math.floor(p),s.length-2),f=p-k;
+    for(let c=0;c<3;c++)lut[i*3+c]=s[k][c]+(s[k+1][c]-s[k][c])*f;
+  }
+}
+Object.keys(CMAPS).forEach(n=>{const o=document.createElement('option');o.value=o.textContent=n;$('cm').appendChild(o)});
+
+/* FFT tables */
+const win=new Float64Array(N),cs=new Float64Array(N/2),sn=new Float64Array(N/2),rev=new Uint16Array(N),re=new Float64Array(N),im=new Float64Array(N);
+for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));
+for(let i=0;i<N/2;i++){cs[i]=Math.cos(2*Math.PI*i/N);sn[i]=Math.sin(2*Math.PI*i/N)}
+for(let i=0,b=Math.log2(N);i<N;i++){let r=0;for(let j=0;j<b;j++)if(i>>j&1)r|=1<<(b-1-j);rev[i]=r}
+function fft(){
+  for(let i=0;i<N;i++){const j=rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=N;len<<=1){
+    const half=len>>1,step=N/len;
+    for(let i=0;i<N;i+=len)for(let j=0,k=0;j<half;j++,k+=step){
+      const a=i+j,b=a+half,wr=cs[k],wi=-sn[k],tr=re[b]*wr-im[b]*wi,ti=re[b]*wi+im[b]*wr;
+      re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;
+    }
+  }
+}
+
+/* one dB column -> H pixels */
+function paintCol(col,out){
+  const lo=+$('flo').value,hi=+$('fhi').value,bpH=(N/2)/nyq,top=N/2;
+  for(let y=0;y<H;y++){
+    const b0=(hi-(y+1)/H*(hi-lo))*bpH,b1=(hi-y/H*(hi-lo))*bpH;
+    let v;
+    if(b1-b0>=1){
+      v=-200;for(let i=Math.floor(b0),e=Math.min(Math.ceil(b1),top);i<e;i++)if(col[i]>v)v=col[i];
+    }else{
+      const b=(b0+b1)/2,i=Math.min(Math.floor(b),top),f=b-i;
+      v=col[i]*(1-f)+col[Math.min(i+1,top)]*f;
+    }
+    let t=Math.round((v+prefs.gain-FLOOR)/SPAN*255);t=t<0?0:t>255?255:t;
+    const o=y*4;out[o]=lut[t*3];out[o+1]=lut[t*3+1];out[o+2]=lut[t*3+2];out[o+3]=255;
+  }
+}
+function redraw(){
+  const img=cx.createImageData(W,H),tmp=new Uint8ClampedArray(H*4);
+  for(let x=0;x<W;x++){
+    const h=hist.length-(W-x);if(h<0)continue;
+    paintCol(hist[h],tmp);
+    for(let y=0;y<H;y++){const o=(y*W+x)*4,p=y*4;img.data[o]=tmp[p];img.data[o+1]=tmp[p+1];img.data[o+2]=tmp[p+2];img.data[o+3]=255}
+  }
+  cx.putImageData(img,0,0);
+}
+function pushCol(col){
+  hist.push(col);if(hist.length>W)hist.shift();
+  paintCol(col,colImg.data);
+  cx.drawImage(cv,-1,0);
+  cx.putImageData(colImg,W-1,0);
+}
+
+/* controls */
+const kHz=v=>(v/1000).toFixed(1);
+const savePref=(k,v)=>{prefs[k]=v;UI.set('analyser.'+k,v)};
+function syncRange(){
+  $('frv').textContent=kHz($('flo').value)+'–'+kHz($('fhi').value)+' kHz';
+  fill($('flo'));fill($('fhi'));drawOv();
+}
+
+/* frequency scale and horizontal gridlines, drawn on a separate canvas so they never touch the spectrogram pixels */
+const ov=$('ov'),ox=ov.getContext('2d'),SECONDS=W/COLS;
+const TICKS=[100,200,250,500,1000,2000,2500,5000,10000,20000];
+function drawOv(){
+  const w=ov.clientWidth,h=ov.clientHeight,dpr=window.devicePixelRatio||1;
+  if(!w||!h)return;                                  // section collapsed
+  if(ov.width!==Math.round(w*dpr)||ov.height!==Math.round(h*dpr)){ov.width=Math.round(w*dpr);ov.height=Math.round(h*dpr)}
+  ox.setTransform(dpr,0,0,dpr,0,0);ox.clearRect(0,0,w,h);
+  if(!prefs.scale&&!prefs.grid)return;
+  const lo=+$('flo').value,hi=+$('fhi').value,span=hi-lo;
+  if(span<=0)return;
+  const step=TICKS.find(t=>t/span*h>=34)||TICKS[TICKS.length-1];
+  ox.font='10px ui-monospace,Consolas,monospace';ox.textBaseline='middle';ox.lineJoin='round';
+  const label=(t,x,y,align)=>{ox.textAlign=align;ox.lineWidth=3;ox.strokeStyle='rgba(0,0,0,.7)';ox.strokeText(t,x,y);ox.fillStyle='rgba(255,255,255,.92)';ox.fillText(t,x,y)};
+  for(let f=Math.ceil(lo/step)*step;f<=hi;f+=step){
+    const y=(hi-f)/span*h;
+    if(prefs.grid&&y>=1&&y<=h-1){ox.strokeStyle='rgba(255,255,255,.16)';ox.lineWidth=1;ox.beginPath();ox.moveTo(0,Math.round(y)+.5);ox.lineTo(w,Math.round(y)+.5);ox.stroke()}
+    if(prefs.scale)label(f>=1000?+(f/1000).toFixed(2)+' kHz':f+' Hz',6,Math.min(Math.max(y,7),h-7),'left');
+  }
+  if(prefs.scale)for(let t=4;t<SECONDS;t+=4)label('−'+t+' s',w*(1-t/SECONDS),h-7,'center');
+}
+window.addEventListener('resize',drawOv);
+if(window.ResizeObserver)new ResizeObserver(drawOv).observe(ov);
+function syncGain(){$('gv').textContent=(prefs.gain>0?'+':'')+prefs.gain+' dB';fill($('gain'))}
+function setNyq(r){
+  rate=r;nyq=r/2;
+  const m=Math.floor(nyq/100)*100;$('flo').max=$('fhi').max=m;
+  if(+$('fhi').value>m)$('fhi').value=m;
+  if(+$('flo').value>+$('fhi').value-MINSPAN)$('flo').value=Math.max(0,+$('fhi').value-MINSPAN);
+  syncRange();
+}
+function applyPrefs(){
+  $('flo').value=prefs.lo;$('fhi').value=prefs.hi;$('gain').value=prefs.gain;$('cm').value=prefs.cm;
+  $('scale').checked=prefs.scale;$('grid').checked=prefs.grid;
+  syncRange();syncGain();buildLut();redraw();
+}
+applyPrefs();
+$('flo').oninput=()=>{if(+$('flo').value>+$('fhi').value-MINSPAN)$('flo').value=+$('fhi').value-MINSPAN;savePref('lo',+$('flo').value);syncRange();redraw()};
+$('fhi').oninput=()=>{if(+$('fhi').value<+$('flo').value+MINSPAN)$('fhi').value=+$('flo').value+MINSPAN;savePref('hi',+$('fhi').value);syncRange();redraw()};
+$('gain').oninput=()=>{savePref('gain',+$('gain').value);syncGain();redraw()};
+$('cm').onchange=()=>{savePref('cm',$('cm').value);buildLut();redraw()};
+$('scale').onchange=()=>{savePref('scale',$('scale').checked);drawOv()};
+$('grid').onchange=()=>{savePref('grid',$('grid').checked);drawOv()};
+
+/* stream reader */
+let running=false,gen=0,ctl=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const note=t=>{$('spn').textContent=t};
+function setRun(on){
+  running=on;$('run').innerHTML=on?STOP+'Stop':PLAY+'Start';
+}
+async function pump(reader,g){
+  const ring=new Float32Array(N);
+  let pos=0,count=0,since=0,hop=0,ch=0,head=new Uint8Array(0),carry=new Uint8Array(0),started=false;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done||g!==gen)return;
+    let chunk=value;
+    if(!started){
+      const m=new Uint8Array(head.length+chunk.length);m.set(head);m.set(chunk,head.length);
+      if(m.length<44){head=m;continue}
+      const dv=new DataView(m.buffer);
+      const tag=(o,s)=>String.fromCharCode(m[o],m[o+1],m[o+2],m[o+3])===s;
+      if(!tag(0,'RIFF')||!tag(8,'WAVE')||dv.getUint16(34,true)!==16)throw new Error('Unexpected audio format');
+      ch=dv.getUint16(22,true);const r=dv.getUint32(24,true);
+      if(r!==rate){hist=[];cx.clearRect(0,0,W,H)}
+      setNyq(r);hop=Math.round(r/COLS);started=true;head=null;
+      note('Live · '+r/1000+' kHz · '+(ch===1?'mono':ch+' channels'));
+      chunk=m.subarray(44);
+    }
+    if(carry.length){const m=new Uint8Array(carry.length+chunk.length);m.set(carry);m.set(chunk,carry.length);chunk=m}
+    const fb=ch*2,n=Math.floor(chunk.length/fb);
+    const dv=new DataView(chunk.buffer,chunk.byteOffset,chunk.byteLength);
+    for(let i=0,o=0;i<n;i++){
+      let s=0;for(let c=0;c<ch;c++,o+=2)s+=dv.getInt16(o,true);
+      ring[pos]=s/ch/32768;pos=(pos+1)%N;if(count<N)count++;
+      if(++since>=hop&&count>=N){
+        since=0;
+        for(let k=0;k<N;k++){re[k]=ring[(pos+k)%N]*win[k];im[k]=0}
+        fft();
+        const col=new Float32Array(N/2+1);
+        for(let k=0;k<=N/2;k++)col[k]=20*Math.log10(Math.sqrt(re[k]*re[k]+im[k]*im[k])/(N/4)+1e-9);
+        pushCol(col);
+      }
+    }
+    carry=chunk.slice(n*fb);
+  }
+}
+async function loop(g){
+  while(running&&g===gen){
+    ctl=new AbortController();
+    try{
+      note('Connecting…');
+      const r=await fetch('/stream.wav',{cache:'no-store',signal:ctl.signal});
+      if(!r.ok)throw new Error(r.status===503?'Streaming is paused':'HTTP '+r.status);
+      await pump(r.body.getReader(),g);
+      if(running&&g===gen)throw new Error('Stream ended');
+    }catch(e){
+      if(!running||g!==gen)break;
+      note(e.message+'. Retrying…');await sleep(3000);
+    }
+  }
+}
+function start(){if(running)return;setRun(true);loop(++gen)}
+function stop(){gen++;setRun(false);if(ctl)ctl.abort();note('Stopped')}
+$('run').onclick=()=>running?stop():start();
+sections.sp.onchange=open=>{if(open)drawOv();else if(running)stop()};
+setRun(false);note('Stopped');
+
+/* take the phone's saved preferences (theme, sections, analyser) as soon as it answers */
+UI.sync().then(ok=>{if(ok){applyTheme();applySections();loadPrefs();applyPrefs()}});
+
+/* ------------------------------------------------------------- listen
+   Plays /stream.wav in the page with Web Audio (no download, no new tab). The live 16-bit PCM is scheduled as it
+   arrives; if the network stalls the playhead resyncs, and if too much piles up the oldest audio is skipped. */
+let ac=null,lon=false,lgen=0,lctl=null;
+function setListen(label){
+  $('listen').innerHTML=(lon?STOP:EAR)+label;
+  $('listen').classList.toggle('on',lon);
+}
+async function playPump(reader,g){
+  let head=new Uint8Array(0),carry=new Uint8Array(0),started=false,ch=0,rate=0,next=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done||g!==lgen)return;
+    let chunk=value;
+    if(!started){
+      const m=new Uint8Array(head.length+chunk.length);m.set(head);m.set(chunk,head.length);
+      if(m.length<44){head=m;continue}
+      const dv=new DataView(m.buffer);
+      const tag=(o,s)=>String.fromCharCode(m[o],m[o+1],m[o+2],m[o+3])===s;
+      if(!tag(0,'RIFF')||!tag(8,'WAVE')||dv.getUint16(34,true)!==16)throw new Error('Unexpected audio format');
+      ch=dv.getUint16(22,true);rate=dv.getUint32(24,true);started=true;head=null;
+      setListen('Stop listening');
+      chunk=m.subarray(44);
+    }
+    if(carry.length){const m=new Uint8Array(carry.length+chunk.length);m.set(carry);m.set(chunk,carry.length);chunk=m}
+    const fb=ch*2,n=Math.floor(chunk.length/fb);
+    carry=chunk.slice(n*fb);
+    if(!n)continue;
+    const dv=new DataView(chunk.buffer,chunk.byteOffset,chunk.byteLength);
+    const buf=ac.createBuffer(ch,n,rate),chans=[];
+    for(let c=0;c<ch;c++)chans.push(buf.getChannelData(c));
+    for(let i=0,o=0;i<n;i++)for(let c=0;c<ch;c++,o+=2)chans[c][i]=dv.getInt16(o,true)/32768;
+    const now=ac.currentTime;
+    if(next<now+.02)next=now+.15;          // start, or recover after an underrun
+    else if(next>now+1.5)continue;         // far ahead of real time: drop rather than build up delay
+    const src=ac.createBufferSource();src.buffer=buf;src.connect(ac.destination);src.start(next);
+    next+=n/rate;
+  }
+}
+async function listenLoop(g){
+  while(lon&&g===lgen){
+    lctl=new AbortController();
+    try{
+      setListen('Connecting…');
+      const r=await fetch('/stream.wav',{cache:'no-store',signal:lctl.signal});
+      if(!r.ok)throw new Error(r.status===503?'Streaming is paused':'HTTP '+r.status);
+      await playPump(r.body.getReader(),g);
+      if(lon&&g===lgen)throw new Error('Stream ended');
+    }catch(e){
+      if(!lon||g!==lgen)break;
+      setListen('Retrying…');await sleep(3000);
+    }
+  }
+}
+function listenStart(){
+  if(lon)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){warn('Audio playback is not supported here');return}
+  lon=true;listenLoop(++lgen);
+}
+function listenStop(){
+  lgen++;lon=false;if(lctl)lctl.abort();
+  if(ac){ac.close();ac=null}
+  setListen('Listen live');
+}
+$('listen').onclick=()=>lon?listenStop():listenStart();
+setListen('Listen live');
+</script>
+</body>
+</html>
