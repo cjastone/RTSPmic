@@ -29,6 +29,7 @@ class SettingsActivity : BaseActivity() {
     private lateinit var gain: Ui.SliderRow
     private lateinit var opusBitrate: EditText
     private lateinit var opusComplexity: Ui.SliderRow
+    private lateinit var opusRfc: Switch
     private lateinit var aacBitrate: EditText
     private lateinit var opusGroup: LinearLayout
     private lateinit var aacGroup: LinearLayout
@@ -92,6 +93,8 @@ class SettingsActivity : BaseActivity() {
                         label("Opus bitrate (kbit/s)"); opusBitrate = field(cfg.opusBitrateKbps.toString(), numeric = true)
                         opusComplexity = slider("Opus complexity", 0, 10, cfg.opusComplexity) { it.toString() }
                         help("Higher is better quality but uses more CPU. Opus runs in software on this device.")
+                        opusRfc = switchRow("Strict RFC 7587 channel count for Opus", cfg.opusRfcChannelCount,
+                            "Always advertise 2 channels over RTSP to comply with RFC. Turn this on to maintain compatibility if a client rejects the stream.")
                     }
                     aacGroup = group {
                         label("AAC bitrate (kbit/s)"); aacBitrate = field(cfg.aacBitrateKbps.toString(), numeric = true)
@@ -310,7 +313,7 @@ class SettingsActivity : BaseActivity() {
             outputChannels = outChannels.selected ?: 1,
             gainDb = gain.value,
             format = format.selected ?: cfg.format,
-            opusBitrateKbps = intOf(opusBitrate, -1), opusComplexity = opusComplexity.value, aacBitrateKbps = intOf(aacBitrate, -1),
+            opusBitrateKbps = intOf(opusBitrate, -1), opusComplexity = opusComplexity.value, opusRfcChannelCount = opusRfc.isChecked, aacBitrateKbps = intOf(aacBitrate, -1),
             rtspEnabled = rtspEnabled.isChecked, rtspPort = intOf(rtspPort, -1), rtspPath = rtspPath.text.toString(),
             rtspAuthEnabled = rtspAuth.isChecked, rtspUser = rtspUser.text.toString().trim(),
             httpPort = intOf(httpPort, -1), httpAuthEnabled = httpAuth.isChecked, httpUser = httpUser.text.toString().trim(),

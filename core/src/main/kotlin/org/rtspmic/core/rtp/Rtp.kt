@@ -66,7 +66,7 @@ abstract class RtpPacketizer(val payloadType: Int, val clockRate: Int) {
 
         fun create(format: OutputFormat, params: StreamParams): RtpPacketizer = when (format) {
             OutputFormat.PCM -> L16Packetizer(params.sampleRate, params.channels)
-            OutputFormat.OPUS -> OpusPacketizer(params.sampleRate, params.channels)
+            OutputFormat.OPUS -> OpusPacketizer(params.sampleRate, params.channels, params.opusRfcChannelCount)
             OutputFormat.AAC -> AacPacketizer(params.sampleRate, params.channels)
         }
     }
@@ -110,7 +110,7 @@ class L16Packetizer(private val sampleRate: Int, private val channels: Int) :
 }
 
 /** RFC 7587. The RTP clock is always 48 kHz regardless of the encoder input rate. */
-class OpusPacketizer(private val sampleRate: Int, private val channels: Int) :
+class OpusPacketizer(private val sampleRate: Int, private val channels: Int, private val rfcChannelCount: Boolean = false) :
     RtpPacketizer(DYNAMIC_PT, 48000) {
     override fun ptsToClock(ptsSamples: Long) = ptsSamples * 48000L / sampleRate
 
@@ -121,11 +121,12 @@ class OpusPacketizer(private val sampleRate: Int, private val channels: Int) :
         })
     }
 
-    // RFC 7587 says the rtpmap should read "opus/48000/2" and that mono is signalled by the fmtp alone. But ffmpeg/ffprobe
+    // RFC 7587 says the rtpmap must read "opus/48000/2" and that mono is signalled by the fmtp alone. But ffmpeg/ffprobe
     // (and similar clients) take the channel count from the rtpmap and ignore stereo/sprop-stereo, so a mono stream
-    // would be reported as stereo. We advertise the real channel count; decoders accept a mono stream either way.
+    // would be reported as stereo. By default we advertise the real channel count (decoders accept a mono stream either
+    // way); [rfcChannelCount] switches to the strictly compliant "/2" for clients or servers that reject anything else.
     override fun sdpAttributes() = listOf(
-        "a=rtpmap:$payloadType opus/48000/$channels",
+        "a=rtpmap:$payloadType opus/48000/${if (rfcChannelCount) 2 else channels}",
         "a=fmtp:$payloadType sprop-stereo=${if (channels == 2) 1 else 0};stereo=${if (channels == 2) 1 else 0}"
     )
 }

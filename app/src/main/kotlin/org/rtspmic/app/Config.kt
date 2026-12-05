@@ -41,6 +41,8 @@ data class AppConfig(
     val format: OutputFormat = OutputFormat.PCM,
     val opusBitrateKbps: Int = 64,
     val opusComplexity: Int = 5,
+    /** Off by default: RTSP SDP states the real channel count. On: always "opus/48000/2" as RFC 7587 requires. */
+    val opusRfcChannelCount: Boolean = false,
     val aacBitrateKbps: Int = 96,
 
     val rtspEnabled: Boolean = true,
@@ -61,7 +63,7 @@ data class AppConfig(
 ) {
     val captureChannels: Int get() = if (inputChannels == InputChannels.MONO) 1 else 2
 
-    fun streamParams() = StreamParams(sampleRate, outputChannels, format, opusBitrateKbps, opusComplexity, aacBitrateKbps)
+    fun streamParams() = StreamParams(sampleRate, outputChannels, format, opusBitrateKbps, opusComplexity, aacBitrateKbps, opusRfcChannelCount)
 
     companion object {
         const val TYPE_BUILTIN_MIC = 15
@@ -75,12 +77,12 @@ data class ConfigDiff(val audio: Boolean, val encoders: Boolean, val rtsp: Boole
     val any: Boolean get() = audio || encoders || rtsp || http || power || liveGain
 
     fun describe(): List<String> = buildList {
-        if (audio) add("audio capture restarted")
-        if (encoders && !audio) add("audio encoders restarted (connected clients reconnect)")
+        if (audio) add("Audio capture restarted")
+        if (encoders && !audio) add("Audio encoders restarted (connected clients reconnect)")
         if (rtsp) add("RTSP server restarted")
         if (http) add("HTTP server restarted")
-        if (power) add("power settings updated")
-        if (liveGain && !audio) add("gain applied immediately")
+        if (power) add("Power settings updated")
+        if (liveGain && !audio) add("Gain applied immediately")
     }
 
     companion object {
@@ -89,7 +91,7 @@ data class ConfigDiff(val audio: Boolean, val encoders: Boolean, val rtsp: Boole
                 a.inputDeviceAddress != b.inputDeviceAddress || a.audioSource != b.audioSource ||
                 a.sampleRate != b.sampleRate || a.inputChannels != b.inputChannels || a.outputChannels != b.outputChannels
             val encoders = a.format != b.format || a.opusBitrateKbps != b.opusBitrateKbps ||
-                a.opusComplexity != b.opusComplexity || a.aacBitrateKbps != b.aacBitrateKbps
+                a.opusComplexity != b.opusComplexity || a.opusRfcChannelCount != b.opusRfcChannelCount || a.aacBitrateKbps != b.aacBitrateKbps
             val rtsp = a.rtspEnabled != b.rtspEnabled || a.rtspPort != b.rtspPort || a.rtspPath != b.rtspPath ||
                 a.rtspAuthEnabled != b.rtspAuthEnabled || a.rtspUser != b.rtspUser || "rtsp" in authChanged || encoders || audio
             val http = a.httpPort != b.httpPort || a.httpAuthEnabled != b.httpAuthEnabled || a.httpUser != b.httpUser || "http" in authChanged
@@ -171,6 +173,7 @@ class ConfigurationManager(context: Context) {
             format = OutputFormat.fromId(prefs.getString("format", null)) ?: d.format,
             opusBitrateKbps = prefs.getInt("opusBitrateKbps", d.opusBitrateKbps),
             opusComplexity = prefs.getInt("opusComplexity", d.opusComplexity),
+            opusRfcChannelCount = prefs.getBoolean("opusRfcChannelCount", d.opusRfcChannelCount),
             aacBitrateKbps = prefs.getInt("aacBitrateKbps", d.aacBitrateKbps),
             rtspEnabled = prefs.getBoolean("rtspEnabled", d.rtspEnabled),
             rtspPort = prefs.getInt("rtspPort", d.rtspPort),
@@ -204,6 +207,7 @@ class ConfigurationManager(context: Context) {
             .putString("format", c.format.id)
             .putInt("opusBitrateKbps", c.opusBitrateKbps)
             .putInt("opusComplexity", c.opusComplexity)
+            .putBoolean("opusRfcChannelCount", c.opusRfcChannelCount)
             .putInt("aacBitrateKbps", c.aacBitrateKbps)
             .putBoolean("rtspEnabled", c.rtspEnabled)
             .putInt("rtspPort", c.rtspPort)
@@ -267,6 +271,7 @@ object ConfigJson {
             put("format", c.format.id)
             put("opusBitrateKbps", c.opusBitrateKbps)
             put("opusComplexity", c.opusComplexity)
+            put("opusRfcChannelCount", c.opusRfcChannelCount)
             put("aacBitrateKbps", c.aacBitrateKbps)
         })
         put("rtsp", JSONObject().apply {
@@ -334,13 +339,14 @@ object ConfigJson {
                     .onFailure { errors += "channels must be mono, left, right or both." }
             }
         }
-        section("audio", setOf("sampleRate", "outputChannels", "gainDb", "format", "opusBitrateKbps", "opusComplexity", "aacBitrateKbps")) { o ->
+        section("audio", setOf("sampleRate", "outputChannels", "gainDb", "format", "opusBitrateKbps", "opusComplexity", "opusRfcChannelCount", "aacBitrateKbps")) { o ->
             int(o, "sampleRate") { c = c.copy(sampleRate = it) }
             int(o, "outputChannels") { c = c.copy(outputChannels = it) }
             int(o, "gainDb") { c = c.copy(gainDb = it) }
             str(o, "format") { s -> OutputFormat.fromId(s)?.let { c = c.copy(format = it) } ?: run { errors += "format must be pcm, opus or aac." } }
             int(o, "opusBitrateKbps") { c = c.copy(opusBitrateKbps = it) }
             int(o, "opusComplexity") { c = c.copy(opusComplexity = it) }
+            bool(o, "opusRfcChannelCount") { c = c.copy(opusRfcChannelCount = it) }
             int(o, "aacBitrateKbps") { c = c.copy(aacBitrateKbps = it) }
         }
         section("rtsp", setOf("enabled", "port", "path", "authEnabled", "user", "password", "passwordSet")) { o ->

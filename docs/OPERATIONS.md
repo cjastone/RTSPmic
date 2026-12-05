@@ -1,6 +1,6 @@
 # Operating RTSPmic for unattended use
 
-## Recommended setup for a permanent bird microphone
+## Recommended setup for a permanent monitoring station
 
 1. Plug the phone into mains power and connect it to Wi-Fi. Give it a **fixed address** (DHCP reservation in your router): the stream URL then never changes.
 2. Install the APK, open the app, press **Start monitoring**, then allow the microphone (and notifications on Android 13+).
@@ -17,8 +17,6 @@
 | **Unprocessed** | Bird/wildlife monitoring, general environmental sound, music | Highest fidelity; raw signal includes all noise. Best when you want the microphone exactly as-is. |
 | **Voice recognition** | Baby monitors, speech recording | Optimized for speech frequencies; may suppress wind noise and low frequencies. Can help in very noisy environments where background noise overwhelms speech. |
 | **Standard mic** | General use when fidelity is less critical | Applies automatic gain control and noise suppression tuned for voices; will compress dynamic range and alter natural sound characteristics. |
-
-For bird monitoring specifically, **Unprocessed** is preferred because it preserves the full frequency range and dynamics of bird calls without suppressing quieter sounds or compressing peaks.
 
 ## What each setting costs and gives
 
@@ -42,7 +40,7 @@ For bird monitoring specifically, **Unprocessed** is preferred because it preser
 | Recovering | Something failed and is being retried automatically (details are shown). Includes "Wi-Fi is down" and "microphone is silent". |
 | Error | Needs you: the microphone permission is missing, the port is in use, or retries are exhausted (slow retries continue every 5 minutes if enabled). |
 
-The state is never "Streaming" while the microphone is silent or stalled.
+The state is never "Streaming" while the microphone is unresponsive (blocked, muted, or disconnected).
 
 ## Diagnostics
 
@@ -55,7 +53,7 @@ The state is never "Streaming" while the microphone is silent or stalled.
 * **Android version**: requires Android 7.0 (API 24) or later.
 * **One microphone input at a time**: while monitoring runs, other apps may be unable to use the microphone (and Android may silence this app if they win). "Test inputs" needs monitoring stopped.
 * **Stereo**: most phones have one usable microphone. The app only offers left/right/both for inputs it has *tested* delivering two channels, and labels inputs whose "stereo" is duplicated or has a silent channel.
-* **Mono Opus over RTSP appears as 1 channel** to ffmpeg/ffprobe (this deviates from RFC 7587, which mandates stereo in the rtpmap and relies on fmtp parameters to signal mono; ffmpeg/ffprobe ignore those parameters and use the rtpmap channel count instead).
+* **Mono Opus over RTSP appears as 1 channel** to ffmpeg/ffprobe (this deviates from RFC 7587, which mandates stereo in the rtpmap and relies on fmtp parameters to signal mono; ffmpeg/ffprobe ignore those parameters and use the rtpmap channel count instead). If a strict player, recorder or server rejects the stream, turn on *Strict RFC 7587 channel count for Opus* in Settings (off by default): the stream is then advertised as 2-channel, which complies with the RFC but makes ffmpeg/ffprobe report mono as stereo.
 * **No TLS**: audio and the web interface are unencrypted; Digest authentication protects only the password. Use on a trusted LAN. Never forward these ports to the internet.
 * **Gain is software only**; there is no hardware microphone gain control available to apps.
 * **No resampling**: a sample rate the device does not open natively is not offered.

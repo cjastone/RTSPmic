@@ -34,7 +34,7 @@ For detailed operating instructions, see [docs/OPERATIONS.md](docs/OPERATIONS.md
 | Format | RTSP | HTTP | Notes |
 |---|---|---|---|
 | PCM | L16 (RFC 3551) | `/stream.wav` (live or exact-length download) | Default.  No CPU, ~770 kbit/s mono 48 kHz.  |
-| Opus | RFC 7587 | `/stream.opus` (Ogg Opus) | Concentus (pure Java), rates 8/12/16/24/48 kHz.  Mono shows as 2 channels to ffmpeg/ffprobe.  |
+| Opus | RFC 7587 | `/stream.opus` (Ogg Opus) | Concentus (pure Java), rates 8/12/16/24/48 kHz.  Mono is advertised as 1 channel over RTSP (RFC 7587 says 2); the *Strict RFC 7587 channel count for Opus* setting restores the compliant `/2`. |
 | AAC-LC | RFC 3640 AAC-hbr | `/stream.aac` (ADTS) | Platform `MediaCodec`.  |
 
 48 kHz mono is the default.  Left, right, both-channel and mono-downmix selection exist; unsupported device/channel/rate combinations are not offered once an input has been tested
@@ -50,7 +50,7 @@ See `docs/BUILDING.md` for build requirements, commands, and release signing ins
 core/     pure-JVM protocol and audio code + unit/integration tests
 app/      Android app (service, capture, UI, API routes, web assets)
 docs/     documentation
-tools/    icon generator, soak test script
+tools/    icon generator
 ```
 
 ## Screenshots 📸
@@ -68,6 +68,13 @@ tools/    icon generator, soak test script
 
 <a href="screenshots/screenshot-web-1.png"><img src="screenshots/screenshot-web-1.png" width="23%" style="display:inline-block; margin-right:1%; margin-bottom:1%" alt="Web Screenshot 1" /></a>
 <a href="screenshots/screenshot-web-2.png"><img src="screenshots/screenshot-web-2.png" width="23%" style="display:inline-block; margin-bottom:1%" alt="Web Screenshot 2" /></a>
+
+## Development
+
+- Claude Sonnet 5.5: development and code generation
+- JDK 17+: Kotlin and Android development
+- Kotlin: primary language
+- Android SDK 37: target platform
 
 ## Licence
 

@@ -17,6 +17,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+class OpusSdpTest {
+    private fun rtpmap(p: org.rtspmic.core.rtp.OpusPacketizer) = p.sdpAttributes().first { it.startsWith("a=rtpmap") }.substringAfter(' ')
+
+    @Test fun defaultAdvertisesRealChannelCount() {
+        assertEquals("opus/48000/1", rtpmap(org.rtspmic.core.rtp.OpusPacketizer(48000, 1)))
+        assertEquals("opus/48000/2", rtpmap(org.rtspmic.core.rtp.OpusPacketizer(48000, 2)))
+    }
+
+    @Test fun rfcOptionAlwaysAdvertisesTwoChannelsButKeepsFmtpHonest() {
+        val mono = org.rtspmic.core.rtp.OpusPacketizer(48000, 1, rfcChannelCount = true)
+        assertEquals("opus/48000/2", rtpmap(mono))
+        assertTrue(mono.sdpAttributes().any { "stereo=0" in it && "sprop-stereo=0" in it })
+    }
+}
+
 class ChannelMixerTest {
     private val stereo = shortArrayOf(1000, -1000, 2000, 0, 3000, 5000) // 3 frames: L,R pairs
 

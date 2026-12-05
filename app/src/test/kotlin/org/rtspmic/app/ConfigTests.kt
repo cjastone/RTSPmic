@@ -86,6 +86,15 @@ class ConfigJsonTests {
         assertEquals(OutputFormat.OPUS, p.config.format); assertEquals(6, p.config.gainDb); assertEquals(48000, p.config.sampleRate)
     }
 
+    @Test fun opusRfcChannelCountIsOffByDefaultAndSettableViaJson() {
+        assertEquals(false, AppConfig().opusRfcChannelCount)
+        val p = ConfigJson.apply(AppConfig(), JSONObject("""{"audio":{"opusRfcChannelCount":true}}"""))
+        assertEquals(emptyList(), p.errors)
+        assertEquals(true, p.config.opusRfcChannelCount)
+        assertEquals(true, p.config.streamParams().opusRfcChannelCount)
+        assertTrue(ConfigDiff.between(AppConfig(), p.config).let { it.encoders && it.rtsp })
+    }
+
     @Test fun unknownKeysAndWrongTypesAreReportedNotIgnored() {
         val p = ConfigJson.apply(AppConfig(), JSONObject("""{"audio":{"sampleRte":1,"gainDb":"loud"},"nope":{}}"""))
         assertEquals(3, p.errors.size, p.errors.toString())

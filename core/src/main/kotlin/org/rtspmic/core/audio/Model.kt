@@ -29,7 +29,9 @@ data class StreamParams(
     val defaultFormat: OutputFormat,
     val opusBitrateKbps: Int = 64,
     val opusComplexity: Int = 5,
-    val aacBitrateKbps: Int = 96
+    val aacBitrateKbps: Int = 96,
+    /** Advertise Opus over RTSP as "opus/48000/2" as RFC 7587 requires, even for a mono stream (see OpusPacketizer). */
+    val opusRfcChannelCount: Boolean = false
 ) {
     /** Samples per channel in one pipeline frame (20 ms). */
     val frameSamples: Int get() = sampleRate / FRAMES_PER_SECOND

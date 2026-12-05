@@ -24,12 +24,15 @@ Both servers listen on all network interfaces of the phone. Use only on a truste
 | Output format | SDP | RTP packetisation | Notes |
 |---|---|---|---|
 | PCM | `L16/<rate>/<channels>` | RFC 3551 (16-bit big-endian), payload type 96 | 20 ms frames are split into packets of at most 1024 bytes so UDP datagrams stay below the MTU. |
-| Opus | `opus/48000/<channels>` + `sprop-stereo=0\|1` | RFC 7587, payload type 96 | RTP clock is always 48 kHz. The rtpmap carries the real channel count; see below. |
+| Opus | `opus/48000/<channels>` + `sprop-stereo=0\|1` | RFC 7587, payload type 96 | RTP clock is always 48 kHz. The rtpmap carries the real channel count by default (`/2` with the *Strict RFC 7587 channel count for Opus* option); see below. |
 | AAC | `mpeg4-generic/<rate>/<channels>`, `mode=AAC-hbr`, `config=<AudioSpecificConfig>` | RFC 3640 AAC-hbr, one access unit per packet | AAC-LC. |
 
 **Mono Opus advertises `/1`.** RFC 7587 says the rtpmap should always read `opus/48000/2` and that mono is signalled only through the
 fmtp (`stereo=0`). ffmpeg and ffprobe ignore the fmtp and would report a mono stream as `opus,48000,2` (measured with ffmpeg 8.1.2), so the
-rtpmap carries the real channel count instead. A strict RFC 7587 client that insists on `/2` may reject a mono stream; use stereo output for those.
+rtpmap carries the real channel count instead. A strict RFC 7587 client or server that insists on `/2` may reject or mishandle a mono stream.
+For those, enable **Strict RFC 7587 channel count for Opus** (Settings > Audio > Output, with Opus selected; `audio.opusRfcChannelCount` in the API; off by default).
+The rtpmap then always reads `opus/48000/2`, with `stereo=0;sprop-stereo=0` still signalling a mono stream. The cost is that ffmpeg/ffprobe and similar
+clients report a mono stream as 2-channel; the audio itself is identical. This option affects RTSP only: the Ogg Opus HTTP stream always carries the real channel count.
 
 ### Examples
 
@@ -151,7 +154,7 @@ Reply: `{"result": "Settings saved", "applied": ["audio encoders restarted (conn
 | Section | Keys |
 |---|---|
 | `input` | `deviceType` (Android `AudioDeviceInfo` type, 15 = built-in mic, -1 = system default; type 15 with an empty `deviceName` and `deviceAddress` means "automatic": Android picks the built-in mic), `deviceName`, `deviceAddress` (the mic position, e.g. `bottom` or `back`, which tells apart built-in mics that share a name), `audioSource` (`mic`, `unprocessed`, `voice_recognition`), `channels` (`mono`, `left`, `right`, `both`) |
-| `audio` | `sampleRate`, `outputChannels` (1 or 2; 2 only with `channels: both`), `gainDb` (-20..30), `format` (`pcm`, `opus`, `aac`), `opusBitrateKbps` (8-256), `opusComplexity` (0-10), `aacBitrateKbps` (16-320) |
+| `audio` | `sampleRate`, `outputChannels` (1 or 2; 2 only with `channels: both`), `gainDb` (-20..30), `format` (`pcm`, `opus`, `aac`), `opusBitrateKbps` (8-256), `opusComplexity` (0-10), `opusRfcChannelCount` (boolean, default `false`: advertise `opus/48000/2` over RTSP even for mono, as RFC 7587 requires), `aacBitrateKbps` (16-320) |
 | `rtsp` | `enabled`, `port` (1024-65535), `path`, `authEnabled`, `user`, `password` |
 | `http` | `port`, `authEnabled`, `user`, `password` |
 | `operation` | `autoStartOnLaunch`, `startAfterReboot`, `keepAwake`, `autoRecover`, `recoveryMaxFastAttempts` (1-50), `recoverySlowRetry` |

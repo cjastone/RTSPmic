@@ -83,6 +83,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
       <div data-sl="gainDb" data-label="Gain" data-min="-20" data-max="30" data-unit=" dB" data-sign="1" data-title="Software gain, applied immediately. Clipping is prevented."></div>
       <div data-sl="opusBitrateKbps" data-label="Opus bitrate" data-min="8" data-max="256" data-unit=" kbit/s"></div>
       <div data-sl="opusComplexity" data-label="Opus complexity" data-min="0" data-max="10" data-title="Higher means better quality and more CPU."></div>
+      <label>Strict RFC 7587 channel count for Opus<input type="checkbox" id="opusRfcChannelCount"></label>
+      <p class="n">Always advertise 2 channels over RTSP to comply with RFC. Turn this on to maintain compatibility if a client rejects the stream.</p>
       <div data-sl="aacBitrateKbps" data-label="AAC bitrate" data-min="16" data-max="320" data-unit=" kbit/s"></div>
     </div>
 
@@ -246,6 +248,7 @@ async function load(){
   $('format').value=cfg.audio.format;rebuildRates();rebuildChannelOptions();
   $('channels').value=cfg.input.channels;rebuildOutput();$('outputChannels').value=String(cfg.audio.outputChannels);
   ['gainDb','opusBitrateKbps','opusComplexity','aacBitrateKbps'].forEach(k=>setNum(k,cfg.audio[k]));
+  $('opusRfcChannelCount').checked=!!cfg.audio.opusRfcChannelCount;
   $('rtspEnabled').checked=cfg.rtsp.enabled;$('rtspPort').value=cfg.rtsp.port;$('rtspPath').value=cfg.rtsp.path;
   $('rtspAuth').checked=cfg.rtsp.authEnabled;$('rtspUser').value=cfg.rtsp.user;
   $('rtspPassword').placeholder=cfg.rtsp.passwordSet?'Stored; leave blank to keep':'Not set';
@@ -265,7 +268,7 @@ $('f').onsubmit=async ev=>{
   const body={
     input:{deviceType:d?d.type:-1,deviceName:d?d.name:'',deviceAddress:d?d.address:'',audioSource:$('audioSource').value,channels:$('channels').value},
     audio:{sampleRate:+$('sampleRate').value,outputChannels:+$('outputChannels').value,gainDb:+$('gainDb').value,format:$('format').value,
-      opusBitrateKbps:+$('opusBitrateKbps').value,opusComplexity:+$('opusComplexity').value,aacBitrateKbps:+$('aacBitrateKbps').value},
+      opusBitrateKbps:+$('opusBitrateKbps').value,opusComplexity:+$('opusComplexity').value,opusRfcChannelCount:$('opusRfcChannelCount').checked,aacBitrateKbps:+$('aacBitrateKbps').value},
     rtsp:{enabled:$('rtspEnabled').checked,port:+$('rtspPort').value,path:$('rtspPath').value,authEnabled:$('rtspAuth').checked,user:$('rtspUser').value},
     http:{port:+$('httpPort').value,authEnabled:$('httpAuth').checked,user:$('httpUser').value},
     operation:{keepAwake:$('keepAwake').checked,startAfterReboot:$('startAfterReboot').checked,autoStartOnLaunch:$('autoStartOnLaunch').checked,
