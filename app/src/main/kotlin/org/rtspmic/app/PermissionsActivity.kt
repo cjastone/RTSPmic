@@ -27,10 +27,18 @@ class PermissionsActivity : BaseActivity() {
                     help("RTSPmic asks for as little as possible: no location, contacts, camera, phone, Bluetooth or storage access. Each item below says what it does, why it is needed and what happens without it.")
                 }
                 for (e in entries) {
-                    card {
+                    // A warning that is fixed in an Android setting opens that setting when the card is tapped.
+                    val fix: (() -> Unit)? = if (e.ok) null else when (e.id) {
+                        "microphone" -> ::openAppSettings
+                        "notifications" -> if (Build.VERSION.SDK_INT >= 26) ::openNotifications else ::openAppSettings
+                        "battery" -> ::openBattery
+                        else -> null
+                    }
+                    val c = card {
                         cardTitle(e.title)
                         val chip = statusChip(top = 8)
                         chip.set(e.status + if (e.optional) "  ·  optional" else "  ·  required", color(if (e.ok) R.color.state_streaming else R.color.state_error))
+                        if (fix != null) help("Tap this card to open the Android setting.")
                         help("Type: ${e.kind}")
                         fact("What it allows", e.what)
                         fact("Why it is needed", e.why)
@@ -38,6 +46,7 @@ class PermissionsActivity : BaseActivity() {
                         fact("On your Android version", e.versionNotes)
                         fact("Can it be removed later?", e.revocable)
                     }
+                    tappable(c, 20, fix)
                 }
                 section("Fix problems")
                 card {

@@ -143,7 +143,7 @@ class Ui(private val ctx: Context) {
 
         val column = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(4), dp(16), dp(28))
+            setPadding(dp(16), dp(8), dp(16), dp(28))   // 8dp + the header's 4dp bottom padding = a 12dp gap under the title row
             build()
             // The column itself takes the initial focus. Otherwise the first field/dropdown gets it on open and the
             // ScrollView may scroll to reveal it, which makes a long form open slightly off the top.
@@ -171,12 +171,27 @@ class Ui(private val ctx: Context) {
         return root
     }
 
-    fun iconButton(icon: Int, description: String, filled: Boolean = true, tonal: Boolean = false, onClick: () -> Unit): ImageButton =
+    /** Makes [v] react to taps with a ripple when [onClick] is given, and plain again when it is null. Safe to call on every refresh. */
+    fun tappable(v: View, radiusDp: Int = 0, onClick: (() -> Unit)?) {
+        if (onClick == null) {
+            if (v.foreground != null) { v.foreground = null; v.setOnClickListener(null); v.isClickable = false }
+            return
+        }
+        if (v.foreground == null) v.foreground = RippleDrawable(ColorStateList.valueOf(color(HIGHLIGHT)), null, shape(Color.BLACK, radiusDp))
+        v.setOnClickListener { onClick() }
+    }
+
+    /** [compactDp] shrinks the icon with the button (used for the small copy buttons); otherwise the icon keeps its natural size. */
+    fun iconButton(icon: Int, description: String, filled: Boolean = true, tonal: Boolean = false, compactDp: Int? = null, onClick: () -> Unit): ImageButton =
         ImageButton(ctx).apply {
             setImageResource(icon)
             imageTintList = ColorStateList.valueOf(color(if (filled || tonal) TEXT_PRIMARY else TEXT_SECONDARY))
             contentDescription = description
-            scaleType = ImageView.ScaleType.CENTER
+            if (compactDp != null) {
+                val inset = dp(compactDp / 4)
+                setPadding(inset, inset, inset, inset)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            } else scaleType = ImageView.ScaleType.CENTER
             background = pressable(
                 when { tonal -> color(R.color.ui_tonal); filled -> color(R.color.ui_card); else -> Color.TRANSPARENT }, 100
             )
@@ -281,7 +296,7 @@ class Ui(private val ctx: Context) {
         val value = text("", 14.5f, TEXT_PRIMARY).apply { setTextIsSelectable(true); typeface = Typeface.MONOSPACE; setPadding(0, dp(2), 0, 0) }
         col.addView(value)
         row.addView(col, LinearLayout.LayoutParams(0, wrap, 1f).apply { marginEnd = dp(8) })
-        row.addView(iconButton(R.drawable.ic_copy, "Copy $caption address", filled = false, tonal = true, onClick = onCopy), LinearLayout.LayoutParams(dp(48), dp(48)))
+        row.addView(iconButton(R.drawable.ic_copy, "Copy $caption address", filled = false, tonal = true, compactDp = 32, onClick = onCopy), LinearLayout.LayoutParams(dp(32), dp(32)))
         place(row, 10)
         return value
     }
@@ -421,8 +436,24 @@ class Ui(private val ctx: Context) {
     /**
      * Stock [Spinner] drawn as an outlined box with a chevron, so it reads as a dropdown. (The platform's own spinner
      * background is just an underline and a tiny arrow, which is easy to miss.) Use through [ValueSpinner].
+     *
+     * Samsung's Spinner (seen on a Galaxy S7, Android 8) swaps in its own button background from inside onMeasure, which wipes
+     * the outline, so once ours is set the background is locked against anyone else's.
      */
-    fun newSelect(): Spinner = Spinner(ctx).apply {
+    fun newSelect(): Spinner = object : Spinner(ctx) {
+        private var locked = false
+
+        @Suppress("DEPRECATION")
+        override fun setBackgroundDrawable(background: Drawable?) {
+            if (!locked) super.setBackgroundDrawable(background)
+        }
+
+        fun lockBackground(d: Drawable) {
+            locked = false
+            super.setBackgroundDrawable(d)
+            locked = true
+        }
+    }.apply {
         val secondary = color(TEXT_SECONDARY)
         val outline = shape(color(R.color.ui_well), 12, (secondary and 0x00FFFFFF) or (0xA0 shl 24), 1)
         val chevron = ctx.getDrawable(R.drawable.ic_chevron_down)!!.mutate().apply { setTint(secondary) }
@@ -431,7 +462,7 @@ class Ui(private val ctx: Context) {
             setLayerGravity(1, Gravity.END or Gravity.CENTER_VERTICAL)
             setLayerInsetEnd(1, dp(12))
         }
-        background = RippleDrawable(ColorStateList.valueOf(color(HIGHLIGHT)), box, shape(Color.BLACK, 12))
+        lockBackground(RippleDrawable(ColorStateList.valueOf(color(HIGHLIGHT)), box, shape(Color.BLACK, 12)))
         setPadding(dp(14), dp(8), dp(44), dp(8))
         minimumHeight = dp(48)
     }

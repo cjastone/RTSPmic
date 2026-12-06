@@ -232,6 +232,8 @@ class MainActivity : BaseActivity() {
             !permissions.isMicrophoneGranted() && running -> "Microphone permission is missing. Open Permissions."
             else -> ""
         })
+        // A missing microphone permission is fixed in the app's Android settings, so the banner opens them.
+        ui.tappable(banner.box, 12, if (!permissions.isMicrophoneGranted() && running) ({ openAppSettings() }) else null)
 
         val e = s.effective
         processing.put(e?.effects?.let { CaptureEffects.processingText(it) } ?: "–")
@@ -276,7 +278,8 @@ class MainActivity : BaseActivity() {
         }.start()
     }
 
-    private class HwRow(val label: String, val value: String, val warn: Boolean = false)
+    /** [fix], when given, opens the Android setting behind a warning; it only applies while [warn] is true. */
+    private class HwRow(val label: String, val value: String, val warn: Boolean = false, val fix: (() -> Unit)? = null)
 
     private fun showHardware(rows: List<HwRow>) {
         val labels = rows.map { it.label }
@@ -291,8 +294,10 @@ class MainActivity : BaseActivity() {
         val bad = ui.color(R.color.state_error)
         rows.forEachIndexed { i, r ->
             val v = hardwareValues[i]
-            v.put(r.value)
+            val fix = if (r.warn) r.fix else null
+            v.put(if (fix != null) r.value + "  ›" else r.value)
             v.setTextColor(if (r.warn) bad else normal)
+            ui.tappable(v.parent as android.view.View, 0, fix)
         }
     }
 
@@ -336,9 +341,9 @@ class MainActivity : BaseActivity() {
         d.optJSONObject("storage")?.let { st -> a += HwRow("Storage", "${gb(st.optLong("freeBytes"))} GB free of ${gb(st.optLong("totalBytes"))} GB") }
         d.optJSONObject("power")?.let { p ->
             a += HwRow("Screen", if (p.optBoolean("screenOn")) "On" else "Off")
-            a += HwRow("Power saver", if (p.optBoolean("powerSave")) "On" else "Off", p.optBoolean("powerSave"))
+            a += HwRow("Power saver", if (p.optBoolean("powerSave")) "On" else "Off", p.optBoolean("powerSave"), ::openPowerSaver)
             val exempt = p.optBoolean("batteryOptimisationExempt")
-            a += HwRow("Battery optimisation", if (exempt) "Exempt" else "Not exempt", !exempt)
+            a += HwRow("Battery optimisation", if (exempt) "Exempt" else "Not exempt", !exempt, ::openBatteryOptimisation)
         }
         if (!d.isNull("wifiSignalDbm")) {
             val q = d.optInt("wifiSignalDbm")
@@ -391,6 +396,14 @@ class MainActivity : BaseActivity() {
 
     private fun openAppSettings() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun openBatteryOptimisation() {
+        try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e: Exception) { openAppSettings() }
+    }
+
+    private fun openPowerSaver() {
+        try { startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) } catch (e: Exception) { openBatteryOptimisation() }
     }
 
     companion object {
