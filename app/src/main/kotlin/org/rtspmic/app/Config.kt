@@ -27,6 +27,17 @@ enum class AudioSourceMode(val id: String, val androidSource: Int, val label: St
     }
 }
 
+/** What to do with one platform audio effect (noise suppression, AGC, echo cancellation) on the capture session. */
+enum class EffectMode(val id: String, val label: String) {
+    DEFAULT("default", "Device default"),
+    ON("on", "Force on"),
+    OFF("off", "Force off");
+
+    companion object {
+        fun fromId(id: String?) = values().firstOrNull { it.id == id }
+    }
+}
+
 /** All user settings except passwords (see [CredentialStore]). */
 data class AppConfig(
     /** AudioDeviceInfo.TYPE_* of the chosen input; -1 means "whatever Android picks". */
@@ -34,6 +45,9 @@ data class AppConfig(
     val inputDeviceName: String = "",
     val inputDeviceAddress: String = "",
     val audioSource: AudioSourceMode = AudioSourceMode.MIC,
+    val noiseSuppression: EffectMode = EffectMode.DEFAULT,
+    val autoGainControl: EffectMode = EffectMode.DEFAULT,
+    val echoCancellation: EffectMode = EffectMode.DEFAULT,
     val sampleRate: Int = 48000,
     val inputChannels: InputChannels = InputChannels.MONO,
     val outputChannels: Int = 1,
@@ -63,6 +77,12 @@ data class AppConfig(
 ) {
     val captureChannels: Int get() = if (inputChannels == InputChannels.MONO) 1 else 2
 
+    /**
+     * The default choice: no specific device. Android routes the recording itself, which means an external
+     * microphone (wired headset, USB) is used while one is connected and the built-in microphone otherwise.
+     */
+    val isAutomaticInput: Boolean get() = inputDeviceType == TYPE_BUILTIN_MIC && inputDeviceName.isBlank() && inputDeviceAddress.isBlank()
+
     fun streamParams() = StreamParams(sampleRate, outputChannels, format, opusBitrateKbps, opusComplexity, aacBitrateKbps, opusRfcChannelCount)
 
     companion object {
@@ -89,6 +109,7 @@ data class ConfigDiff(val audio: Boolean, val encoders: Boolean, val rtsp: Boole
         fun between(a: AppConfig, b: AppConfig, authChanged: Set<String> = emptySet()): ConfigDiff {
             val audio = a.inputDeviceType != b.inputDeviceType || a.inputDeviceName != b.inputDeviceName ||
                 a.inputDeviceAddress != b.inputDeviceAddress || a.audioSource != b.audioSource ||
+                a.noiseSuppression != b.noiseSuppression || a.autoGainControl != b.autoGainControl || a.echoCancellation != b.echoCancellation ||
                 a.sampleRate != b.sampleRate || a.inputChannels != b.inputChannels || a.outputChannels != b.outputChannels
             val encoders = a.format != b.format || a.opusBitrateKbps != b.opusBitrateKbps ||
                 a.opusComplexity != b.opusComplexity || a.opusRfcChannelCount != b.opusRfcChannelCount || a.aacBitrateKbps != b.aacBitrateKbps
@@ -166,6 +187,9 @@ class ConfigurationManager(context: Context) {
             inputDeviceName = prefs.getString("inputDeviceName", d.inputDeviceName) ?: "",
             inputDeviceAddress = prefs.getString("inputDeviceAddress", d.inputDeviceAddress) ?: "",
             audioSource = AudioSourceMode.fromId(prefs.getString("audioSource", null)) ?: d.audioSource,
+            noiseSuppression = EffectMode.fromId(prefs.getString("noiseSuppression", null)) ?: d.noiseSuppression,
+            autoGainControl = EffectMode.fromId(prefs.getString("autoGainControl", null)) ?: d.autoGainControl,
+            echoCancellation = EffectMode.fromId(prefs.getString("echoCancellation", null)) ?: d.echoCancellation,
             sampleRate = prefs.getInt("sampleRate", d.sampleRate),
             inputChannels = runCatching { InputChannels.valueOf(prefs.getString("inputChannels", d.inputChannels.name)!!) }.getOrDefault(d.inputChannels),
             outputChannels = prefs.getInt("outputChannels", d.outputChannels),
@@ -200,6 +224,9 @@ class ConfigurationManager(context: Context) {
             .putString("inputDeviceName", c.inputDeviceName)
             .putString("inputDeviceAddress", c.inputDeviceAddress)
             .putString("audioSource", c.audioSource.id)
+            .putString("noiseSuppression", c.noiseSuppression.id)
+            .putString("autoGainControl", c.autoGainControl.id)
+            .putString("echoCancellation", c.echoCancellation.id)
             .putInt("sampleRate", c.sampleRate)
             .putString("inputChannels", c.inputChannels.name)
             .putInt("outputChannels", c.outputChannels)
@@ -262,6 +289,9 @@ object ConfigJson {
             put("deviceName", c.inputDeviceName)
             put("deviceAddress", c.inputDeviceAddress)
             put("audioSource", c.audioSource.id)
+            put("noiseSuppression", c.noiseSuppression.id)
+            put("autoGainControl", c.autoGainControl.id)
+            put("echoCancellation", c.echoCancellation.id)
             put("channels", c.inputChannels.name.lowercase())
         })
         put("audio", JSONObject().apply {
@@ -329,11 +359,16 @@ object ConfigJson {
 
         json.keys().forEach { if (it !in setOf("input", "audio", "rtsp", "http", "operation")) errors += "Unknown section '$it'." }
 
-        section("input", setOf("deviceType", "deviceName", "deviceAddress", "audioSource", "channels")) { o ->
+        section("input", setOf("deviceType", "deviceName", "deviceAddress", "audioSource", "noiseSuppression", "autoGainControl", "echoCancellation", "channels")) { o ->
             int(o, "deviceType") { c = c.copy(inputDeviceType = it) }
             str(o, "deviceName") { c = c.copy(inputDeviceName = it) }
             str(o, "deviceAddress") { c = c.copy(inputDeviceAddress = it) }
             str(o, "audioSource") { s -> AudioSourceMode.fromId(s)?.let { c = c.copy(audioSource = it) } ?: run { errors += "Unknown audioSource '$s'." } }
+            fun effect(k: String, set: (EffectMode) -> Unit) =
+                str(o, k) { s -> EffectMode.fromId(s)?.let(set) ?: run { errors += "$k must be default, on or off." } }
+            effect("noiseSuppression") { c = c.copy(noiseSuppression = it) }
+            effect("autoGainControl") { c = c.copy(autoGainControl = it) }
+            effect("echoCancellation") { c = c.copy(echoCancellation = it) }
             str(o, "channels") { s ->
                 runCatching { InputChannels.valueOf(s.uppercase()) }.onSuccess { c = c.copy(inputChannels = it) }
                     .onFailure { errors += "channels must be mono, left, right or both." }

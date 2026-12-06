@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -10,6 +11,28 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Build hash: SHA-256 over every source, resource, asset, test and build script that goes into the project (never keystore.properties
+// or local.properties), taken in path order with line endings normalised so a Windows and a Linux checkout agree. Shown in the
+// app log, GET /api/status (service.buildHash) and the web page, so two phones can be proven to run the same code.
+val buildHash: String = run {
+    val root = rootProject.projectDir
+    val digest = MessageDigest.getInstance("SHA-256")
+    val roots = listOf("app/src", "core/src", "app/build.gradle.kts", "app/proguard-rules.pro", "core/build.gradle.kts",
+        "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "gradle/wrapper/gradle-wrapper.properties")
+    val files = roots.map { File(root, it) }.flatMap { r -> if (r.isDirectory) r.walkTopDown().filter { it.isFile }.toList() else listOf(r).filter { it.isFile } }
+        .sortedBy { it.relativeTo(root).invariantSeparatorsPath }
+    for (f in files) {
+        digest.update(f.relativeTo(root).invariantSeparatorsPath.toByteArray())
+        digest.update(0)
+        // Binary files (icons) are hashed as they are; text files have CR removed so CRLF and LF checkouts match.
+        val bytes = f.readBytes()
+        val isText = f.extension.lowercase() in setOf("kt", "kts", "java", "xml", "html", "js", "css", "json", "md", "pro", "properties", "txt")
+        digest.update(if (isText) bytes.filter { it != '\r'.code.toByte() }.toByteArray() else bytes)
+        digest.update(0)
+    }
+    digest.digest().joinToString("") { "%02x".format(it) }.take(12)
+}
+
 android {
     namespace = "org.rtspmic.app"
     compileSdk = 37
@@ -20,6 +43,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
+        buildConfigField("String", "BUILD_HASH", "\"$buildHash\"")
     }
 
     signingConfigs {

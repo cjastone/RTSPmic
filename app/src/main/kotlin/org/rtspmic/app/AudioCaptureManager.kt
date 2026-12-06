@@ -5,8 +5,10 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.Process
 import org.rtspmic.core.audio.ChannelMixer
 import org.rtspmic.core.audio.PcmFrame
@@ -27,7 +29,8 @@ data class EffectiveCapture(
     val selectedChannels: String,
     val outputChannels: Int,
     val audioSource: String,
-    val bufferMs: Int
+    val bufferMs: Int,
+    val effects: List<EffectReport> = emptyList()
 )
 
 /**
@@ -58,8 +61,12 @@ class AudioCaptureManager(
     private var record: AudioRecord? = null
     private var thread: Thread? = null
     private var mixer: ChannelMixer? = null
+    private var effects: AttachedEffects? = null
     private var config: AppConfig? = null
     private var routedId = -1
+    @Volatile private var routedType = -1
+    /** Ids of the audio devices connected when capture started, plus any added since. Written by start() and the main-thread callback. */
+    private val knownDeviceIds: MutableSet<Int> = java.util.Collections.synchronizedSet(HashSet<Int>())
 
     @Volatile private var running = false
     @Volatile var effective: EffectiveCapture? = null
@@ -73,6 +80,7 @@ class AudioCaptureManager(
     @Volatile var silent = false; private set
     @Volatile var usingFallback = false; private set
     @Volatile var lastPeak = 0; private set
+    @Volatile var activeMicrophones: List<MicInfo> = emptyList(); private set
 
     val isRunning: Boolean get() = running && thread?.isAlive == true
 
@@ -80,23 +88,60 @@ class AudioCaptureManager(
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
             val id = routedId
             for (d in removed) {
+                knownDeviceIds.remove(d.id)
                 logger.i(TAG, "Audio input removed: ${AudioDeviceManager.typeName(d.type)} ${d.productName}")
                 if (running && d.isSource && d.id == id) fail("The selected input device was disconnected")
             }
         }
 
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
-            for (d in added) if (d.isSource) logger.i(TAG, "Audio input added: ${AudioDeviceManager.typeName(d.type)} ${d.productName}")
+            // Android calls this straight after registration with every device that is already connected. Those are not
+            // plug-in events: reacting to them restarts capture, which registers again, which reports them again, forever.
+            val fresh = added.filter { knownDeviceIds.add(it.id) }
+            for (d in fresh) if (d.isSource && AudioDeviceManager.isListedInput(d)) logger.i(TAG, "Audio input added: ${AudioDeviceManager.typeName(d.type)} ${d.productName}")
+            if (fresh.isEmpty()) return
             val cfg = config ?: return
-            if (running && usingFallback && devices.resolve(cfg) != null) listener.onPreferredDeviceAvailable()
+            if (running && usingFallback && devices.resolve(cfg) != null) requestDeviceRestart("The selected input is available again")
+            // Automatic input: an external mic that appears while the built-in one is in use should take over.
+            if (running && cfg.isAutomaticInput && routedType == AppConfig.TYPE_BUILTIN_MIC && fresh.any { AudioDeviceManager.isExternalInput(it) }) {
+                requestDeviceRestart("External microphone connected")
+            }
         }
+    }
+
+    // Device changes may restart capture at most once per interval, whatever Android reports.
+    private val restartLimiter = RestartLimiter(DEVICE_RESTART_MIN_INTERVAL_MS) { SystemClock.elapsedRealtime() }
+    private var restartDeferred = false // main thread only
+
+    private fun requestDeviceRestart(why: String) {
+        val wait = restartLimiter.tryAcquire()
+        if (wait == 0L) {
+            logger.i(TAG, "$why; restarting capture so Android can route to it")
+            listener.onPreferredDeviceAvailable()
+            return
+        }
+        if (restartDeferred) return
+        restartDeferred = true
+        logger.w(TAG, "$why, but capture was already restarted for a device change less than ${DEVICE_RESTART_MIN_INTERVAL_MS / 1000} s ago; deferring by ${wait / 1000 + 1} s")
+        main.postDelayed({
+            restartDeferred = false
+            if (running && deviceRestartStillWanted()) requestDeviceRestart(why)
+        }, wait)
+    }
+
+    private fun deviceRestartStillWanted(): Boolean {
+        val cfg = config ?: return false
+        if (usingFallback && devices.resolve(cfg) != null) return true
+        return cfg.isAutomaticInput && routedType == AppConfig.TYPE_BUILTIN_MIC &&
+            audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).any { AudioDeviceManager.isExternalInput(it) }
     }
 
     @Synchronized
     fun start(cfg: AppConfig, sink: PcmSink): StartResult {
         stop()
         val requested = devices.resolve(cfg)
-        val wantsSpecific = cfg.inputDeviceType != AppConfig.TYPE_DEFAULT
+        // Automatic and system-default leave routing to Android; only a named device is pinned.
+        val wantsSpecific = cfg.inputDeviceType != AppConfig.TYPE_DEFAULT && !cfg.isAutomaticInput
         var fallback = false
         var device: AudioDeviceInfo? = requested
         if (device == null && wantsSpecific) {
@@ -104,7 +149,7 @@ class AudioCaptureManager(
                 logger.w(TAG, "Selected input '${AudioDeviceManager.typeName(cfg.inputDeviceType)} ${cfg.inputDeviceName}' is not connected; using the built-in microphone instead")
                 fallback = true
             }
-            device = devices.resolve(AppConfig(inputDeviceType = AppConfig.TYPE_BUILTIN_MIC))
+            device = devices.builtinMic()
         }
 
         var channels = cfg.captureChannels
@@ -125,14 +170,15 @@ class AudioCaptureManager(
         }
         channels = attemptChannels
 
+        val fx = CaptureEffects.attach(rec, cfg, logger)
         try {
             rec.startRecording()
         } catch (e: Exception) {
-            rec.release()
+            fx.release(); rec.release()
             return StartResult.Failed("startRecording failed: ${e.message}")
         }
         if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-            rec.release()
+            fx.release(); rec.release()
             return StartResult.Failed("The microphone did not start recording (in use by another app or blocked by the system?)")
         }
 
@@ -140,11 +186,13 @@ class AudioCaptureManager(
         val actualRate = rec.sampleRate
         val actualCh = rec.channelCount
         if (actualRate != cfg.sampleRate || actualCh != channels) {
-            rec.stop(); rec.release()
+            rec.stop(); fx.release(); rec.release()
             return StartResult.Failed("Android opened ${actualRate} Hz / $actualCh ch instead of ${cfg.sampleRate} Hz / $channels ch")
         }
+        fx.verify(rec, logger)
         val routed = rec.routedDevice
         routedId = routed?.id ?: -1
+        routedType = routed?.type ?: -1
         val routedText = routed?.let { "${AudioDeviceManager.typeName(it.type)} ${it.productName}".trim() } ?: "system default"
         if (device != null && routed != null && routed.id != device.id) {
             logger.w(TAG, "Android routed the recording to '$routedText' although '${device.productName}' was requested")
@@ -154,7 +202,7 @@ class AudioCaptureManager(
         val m = ChannelMixer(channels, cfg.inputChannels, outCh, cfg.gainDb.toFloat())
         val bufMs = rec.bufferSizeInFrames * 1000 / actualRate
         val eff = EffectiveCapture(
-            requestedDevice = if (!wantsSpecific) "system default" else "${AudioDeviceManager.typeName(cfg.inputDeviceType)} ${cfg.inputDeviceName}".trim(),
+            requestedDevice = AudioDeviceManager.describe(cfg),
             routedDevice = routedText,
             usingFallbackDevice = fallback,
             sampleRate = actualRate,
@@ -162,15 +210,22 @@ class AudioCaptureManager(
             selectedChannels = if (channels == 1) "mono" else cfg.inputChannels.name.lowercase(),
             outputChannels = outCh,
             audioSource = cfg.audioSource.id,
-            bufferMs = bufMs
+            bufferMs = bufMs,
+            effects = fx.reports
         )
         logger.i(
             TAG,
             "Capture initialised: ${eff.sampleRate} Hz, ${eff.captureChannels} ch captured -> ${eff.selectedChannels} -> ${eff.outputChannels} ch output, " +
                 "source=${eff.audioSource}, buffer=${eff.bufferMs} ms, routed to ${eff.routedDevice}" + if (fallback) " (FALLBACK input)" else ""
         )
+        logger.i(TAG, "Audio effects: " + fx.reports.joinToString("; ") { "${it.kind.label.lowercase()} ${if (it.available) "available" else "unavailable"}, ${it.result}" })
+        activeMicrophones = emptyList()
+        if (cfg.audioSource == AudioSourceMode.UNPROCESSED && fx.reports.any { it.requested == EffectMode.ON }) {
+            logger.w(TAG, "Effects were forced on with the Unprocessed source; the platform may ignore them for this source")
+        }
 
         record = rec
+        effects = fx
         mixer = m
         config = cfg
         effective = eff
@@ -179,6 +234,8 @@ class AudioCaptureManager(
         startedAtMillis = System.currentTimeMillis()
         lastDataAtMillis = startedAtMillis
         running = true
+        knownDeviceIds.clear()
+        for (d in audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)) knownDeviceIds.add(d.id)
         audioManager.registerAudioDeviceCallback(deviceCallback, main)
         thread = Thread({ readLoop(rec, m, sink, cfg.sampleRate / 50, channels, outCh) }, "audio-capture").also {
             it.priority = Thread.MAX_PRIORITY
@@ -199,12 +256,16 @@ class AudioCaptureManager(
         runCatching { audioManager.unregisterAudioDeviceCallback(deviceCallback) }
         runCatching { rec?.stop() } // unblocks a pending read()
         if (t != null && t !== Thread.currentThread()) runCatching { t.join(1500) }
+        runCatching { effects?.release() }
         runCatching { rec?.release() }
         thread = null
         record = null
+        effects = null
+        activeMicrophones = emptyList()
         mixer = null
         effective = null
         routedId = -1
+        routedType = -1
     }
 
     private fun fail(reason: String) {
@@ -261,6 +322,15 @@ class AudioCaptureManager(
                     silentFrames = 0
                 }
 
+                // The platform often reports no active microphone until audio is flowing, so look at the first frame and again after 1 s.
+                if (Build.VERSION.SDK_INT >= 29 && activeMicrophones.isEmpty() && (framesCaptured == 0L || framesCaptured == 50L)) {
+                    val mics = Microphones.active(rec)
+                    if (mics.isNotEmpty() || framesCaptured == 50L) {
+                        activeMicrophones = mics
+                        logger.i(TAG, "Active microphones: ${Microphones.describe(mics)}")
+                    }
+                }
+
                 val out = ShortArray(frameSamples * outCh)
                 mixer.process(inBuf, frameSamples, out)
                 sink.publish(PcmFrame(out, pts))
@@ -285,6 +355,7 @@ class AudioCaptureManager(
     companion object {
         private const val TAG = "Audio"
         private const val BUFFER_MS = 400
+        private const val DEVICE_RESTART_MIN_INTERVAL_MS = 30_000L
         /** 10 s of all-zero samples. */
         private const val SILENT_FRAMES_LIMIT = 500
     }

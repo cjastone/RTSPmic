@@ -1,6 +1,6 @@
 # RTSPmic: Android phone as a network microphone 🎙️
 
-Turns almost any Android phone (Android 7 and above e.g. Galaxy S6, HTC One M9, Xperia Z5, Nexus 6) into an unattended network microphone.  Captures microphone audio and serves it over:
+Turns almost any Android phone (Android 7 and above e.g. Galaxy S6, HTC One M9, Xperia Z5, Nexus 6 and newer devices) into an unattended network microphone.  Captures microphone audio and serves it over:
 
 * **RTSP**: `rtsp://[your-phone-ip]:8554/audio` (PCM/L16, Opus or AAC; UDP and TCP; can serve multiple clients)
 * **HTTP**: `http://[your-phone-ip]:8080/` (status page, settings, spectrum analyser, JSON API, live in-browser audio streaming)

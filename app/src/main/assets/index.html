@@ -178,8 +178,14 @@ function rows(id,a){
   const el=$(id);el.textContent='';
   a.forEach(r=>{
     const d=document.createElement('div');d.className='r';
-    const l=document.createElement('span');l.textContent=r[0];
     const v=document.createElement('span');v.className='v';
+    if(r[3]){
+      /* A warning line under the row above it: no label, one string, right-aligned like the values. */
+      v.className+=' wn';v.innerHTML=WARN;d.style.marginTop='2px';d.style.justifyContent='flex-end';
+      const t=document.createElement('span'),b=document.createElement('b');b.textContent='Warning:';t.append(b,' ',r[1]);v.appendChild(t);
+      d.appendChild(v);el.appendChild(d);return;
+    }
+    const l=document.createElement('span');l.textContent=r[0];
     if(r[2]){v.className+=' wn';v.innerHTML=WARN;v.appendChild(document.createTextNode(r[1]))}
     else v.textContent=r[1]==null?'–':String(r[1]);
     d.append(l,v);el.appendChild(d);
@@ -238,7 +244,7 @@ async function refresh(){
     syncSvc();
     rows('svc',[['State',cap(s.service.state)],['Detail',s.service.detail],['Service uptime',dur(s.service.uptimeSeconds)],
       ['Streaming uptime',dur(s.service.streamingUptimeSeconds)],['Recoveries',s.service.recoveries],
-      ['App version',s.service.version]]);
+      ['Build hash',s.service.buildHash]]);
     const m=s.microphone,o=s.output;
     const mic=[['Microphone',cap(m.state)]];
     if(m.silent)mic.push(['Signal','Silent',true]);
@@ -246,7 +252,9 @@ async function refresh(){
     mic.push(['Selected input',m.selectedInput],['Active input',m.activeInput==null?null:m.activeInput+(m.usingFallbackInput?' · fallback':'')],
       ['Sample rate',m.sampleRate?m.sampleRate+' Hz':null],
       ['Channels',m.sampleRate?m.captureChannels+' captured · '+m.channelSelection+' · '+m.outputChannels+' output':null],
-      ['Output format',o.format.toUpperCase()],['Gain',o.gainDb+' dB'],['Capture uptime',dur(m.captureUptimeSeconds)],['Suspected overruns',m.suspectedOverruns]);
+      ['Processing',m.sampleRate?(m.processing.length?m.processing.map((s,i)=>i?s.toLowerCase():s).join(', '):'Device default'):null]);
+    if(m.effectWarning)mic.push(['',m.effectWarning,true,true]);
+    mic.push(['Output format',o.format.toUpperCase()],['Gain',o.gainDb+' dB'],['Capture uptime',dur(m.captureUptimeSeconds)],['Suspected overruns',m.suspectedOverruns]);
     rows('mic',mic);
     rows('rtsp',[['State',s.rtsp.enabled?cap(s.rtsp.state):'Disabled'],['URL',s.rtsp.url],['Authentication',s.rtsp.authEnabled?'On':'Off'],['Clients',clients(s.rtsp.clients)]]);
     rows('http',[['State',cap(s.http.state)],['URL',s.http.url],['Authentication',s.http.authEnabled?'On':'Off'],['Clients',clients(s.http.streamClients)]]);

@@ -54,8 +54,7 @@ RTSP, HTTP, RTP packetisation, Opus and the stream fan-out have no need for Andr
 ```
 
 * The microphone is opened **once**. Frames are shared by reference; each client packetizes/muxes its own copy (sequence numbers, timestamps and Ogg pages are per client).
-* **Capture never waits for a client.** `publish` only offers into bounded queues. A slow client's queue drops its *oldest* frames and counts them; a socket write that
-  blocks for more than 10 s is closed by a watchdog. Measured in tests: capture publish time stayed under 100 ms with a deliberately stalled RTSP-TCP client and a stalled HTTP client attached.
+* **Capture never waits for a client.** `publish` only offers into bounded queues. A slow client's queue drops its *oldest* frames and counts them; a socket write that blocks for more than 10 s is closed by a watchdog. Measured in tests: capture publish time stayed under 100 ms with a deliberately stalled RTSP-TCP client and a stalled HTTP client attached.
 * Timestamps come from the capture sample position, not the wall clock, so RTP timing is regular, and dropped frames show as timestamp gaps.
 
 ## Pipeline vocabulary
@@ -87,10 +86,10 @@ After `AudioRecord` initialisation the app compares what Android opened with wha
 * Each of capture, RTSP, HTTP and the encoder has its own `Recoverable` with its own `Backoff`: 1 s, 2 s, 4 s ... capped at 60 s, up to *N* fast attempts (default 10), then (optional) one attempt every 5 minutes.
   The backoff history is forgotten after 30 s of stable running.
 * A restart of one component does not touch the others. An encoder-only change swaps the `StreamHub` but leaves the microphone running.
-* Detected failures: `AudioRecord` read errors (including `ERROR_DEAD_OBJECT`), no data for 5 s, capture thread death, 10 s of digital silence, input device removal (`AudioDeviceCallback`),
-  server accept-loop death, server not answering a loopback probe (every 30 s and after a network change), encoder exceptions (up to 3 in-place restarts, then the stage is retired and re-created on demand).
+* Detected failures: `AudioRecord` read errors (including `ERROR_DEAD_OBJECT`), no data for 5 s, capture thread death, 10 s of digital silence, input device removal (`AudioDeviceCallback`), server accept-loop death, server not answering a loopback probe (every 30 s and after a network change), encoder exceptions (up to 3 in-place restarts, then the stage is retired and re-created on demand).
 * Network: when Wi-Fi returns or the address changes the servers are probed after 1.5 s and only restarted if they are not answering (listening sockets bound to all interfaces survive address changes).
 * If the selected input is unplugged, capture falls back to the built-in microphone (logged and shown) and moves back automatically when the input returns.
+* The default "Automatic" choice pins no device: Android routes to a connected external microphone (wired headset, USB) and otherwise to the built-in one. If an external microphone is plugged in while capture runs on the built-in one, capture restarts so it can take over; if it is unplugged, capture fails over through the normal recovery path.
 * Every attempt and outcome is logged under the tag `Recovery`.
 * The permission is re-checked every 5 s; if it was revoked the service shows an error and does not retry; if it is granted again capture resumes.
 

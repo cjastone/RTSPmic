@@ -95,6 +95,20 @@ class ConfigJsonTests {
         assertTrue(ConfigDiff.between(AppConfig(), p.config).let { it.encoders && it.rtsp })
     }
 
+    @Test fun audioEffectsDefaultToDeviceDefaultAndRestartCaptureWhenChanged() {
+        val d = AppConfig()
+        assertEquals(EffectMode.DEFAULT, d.noiseSuppression); assertEquals(EffectMode.DEFAULT, d.autoGainControl); assertEquals(EffectMode.DEFAULT, d.echoCancellation)
+        val p = ConfigJson.apply(d, JSONObject("""{"input":{"noiseSuppression":"off","autoGainControl":"off","echoCancellation":"on"}}"""))
+        assertEquals(emptyList(), p.errors)
+        assertEquals(EffectMode.OFF, p.config.noiseSuppression); assertEquals(EffectMode.OFF, p.config.autoGainControl); assertEquals(EffectMode.ON, p.config.echoCancellation)
+        assertTrue(ConfigDiff.between(d, p.config).audio)
+    }
+
+    @Test fun badEffectModeIsAnError() {
+        val p = ConfigJson.apply(AppConfig(), JSONObject("""{"input":{"autoGainControl":"maybe"}}"""))
+        assertEquals(1, p.errors.size, p.errors.toString())
+    }
+
     @Test fun unknownKeysAndWrongTypesAreReportedNotIgnored() {
         val p = ConfigJson.apply(AppConfig(), JSONObject("""{"audio":{"sampleRte":1,"gainDb":"loud"},"nope":{}}"""))
         assertEquals(3, p.errors.size, p.errors.toString())

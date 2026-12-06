@@ -55,7 +55,8 @@ data class StatusSnapshot(
     val lastPeak: Int,
     val wakeLockHeld: Boolean,
     val wifiLockHeld: Boolean,
-    val componentErrors: Map<String, String>
+    val componentErrors: Map<String, String>,
+    val activeMicrophones: List<MicInfo> = emptyList()
 ) {
     companion object {
         fun stopped(cfg: AppConfig, permission: Boolean) = StatusSnapshot(
@@ -244,7 +245,8 @@ class Engine(
             framesCaptured = capture.framesCaptured, suspectedOverruns = capture.suspectedOverruns,
             recoveries = recoveries, encoderFailures = encoderFailures, lastPeak = capture.lastPeak,
             wakeLockHeld = wakeLock?.isHeld == true, wifiLockHeld = wifiLock?.isHeld == true,
-            componentErrors = HashMap(errors)
+            componentErrors = HashMap(errors),
+            activeMicrophones = capture.activeMicrophones
         )
     }
 
@@ -462,7 +464,7 @@ class Engine(
     override fun onPreferredDeviceAvailable() {
         post {
             if (wanted && !paused && captureState == ComponentState.RUNNING) {
-                log.i(TAG, "Preferred input device is available again; restarting capture on it")
+                log.i(TAG, "A preferred input device is available; restarting capture on it")
                 captureRec.cancel(); stopCapture(); captureRec.begin()
             }
         }

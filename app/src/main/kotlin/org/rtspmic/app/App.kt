@@ -1,8 +1,6 @@
 package org.rtspmic.app
 
 import android.app.Application
-import android.content.Context
-import android.media.AudioManager
 import org.rtspmic.core.audio.InputChannels
 import org.rtspmic.core.util.Logger
 
@@ -10,7 +8,14 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         AppRuntime.init(this)
-        AppRuntime.log.i("App", "Application started (v${BuildConfig.VERSION_NAME}, Android API ${android.os.Build.VERSION.SDK_INT}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL})")
+        AppRuntime.log.i("App", "Application started (build ${BuildConfig.BUILD_HASH}, Android API ${android.os.Build.VERSION.SDK_INT}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL})")
+        AppRuntime.log.i("App", "Platform audio effects: ${CaptureEffects.describeAvailability()}")
+        AppRuntime.log.i(
+            "App",
+            "Unprocessed source: SUPPORT_AUDIO_SOURCE_UNPROCESSED ${AppRuntime.devices.unprocessedProperty()?.let { "= \"$it\"" } ?: "is not set"}" +
+                when (AppRuntime.devices.unprocessedOpens()) { null -> " (not test-opened yet)"; true -> ", test open succeeded"; false -> ", test open failed" }
+        )
+        AppRuntime.log.i("App", "Microphones reported by the phone: ${if (android.os.Build.VERSION.SDK_INT < 28) "not available before Android 9" else Microphones.describe(AppRuntime.devices.microphones())}")
         AppRuntime.log.i("App", "Microphone permission: ${if (PermissionManager(this, AppRuntime.config).isMicrophoneGranted()) "granted" else "not granted"}")
     }
 }
@@ -44,8 +49,7 @@ object AppRuntime {
         deviceStats = DeviceStats(application)
     }
 
-    fun unprocessedSourceSupported(): Boolean =
-        (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getProperty("android.media.property.SUPPORT_AUDIO_SOURCE_UNPROCESSED") == "true"
+    fun unprocessedSourceSupported(): Boolean = devices.unprocessedUsable()
 
     /**
      * The single entry point for changing settings (used by the settings screen and the HTTP API).
@@ -94,7 +98,7 @@ object AppRuntime {
     /** Rejects combinations the device is *known* (from a real probe) not to support. Unknown = allowed; capture will verify. */
     private fun capabilityErrors(c: AppConfig): List<String> {
         val dev = devices.resolve(c)?.let { d -> devices.listInputs().firstOrNull { it.id == d.id } } ?: return emptyList()
-        val caps = devices.cachedCapabilities(dev.key) ?: return emptyList()
+        val caps = devices.cachedCapabilities(dev.key, c.audioSource) ?: return emptyList()
         val r = caps.forRate(c.sampleRate) ?: return emptyList()
         val errors = ArrayList<String>()
         val needStereo = c.inputChannels != InputChannels.MONO

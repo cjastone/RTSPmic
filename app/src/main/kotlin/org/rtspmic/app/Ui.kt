@@ -11,6 +11,9 @@ import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.text.InputType
+import android.text.Spannable
+import android.text.SpannableStringBuilder
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -245,6 +248,27 @@ class Ui(private val ctx: Context) {
         return v
     }
 
+    /** A warning line under the [kv] row above it, right-aligned like the values; hidden until [RowWarning.show] is given text. */
+    inner class RowWarning(val view: TextView) {
+        fun show(t: String) {
+            if (t.isEmpty()) { view.visibility = View.GONE; return }
+            view.text = SpannableStringBuilder().append("Warning:", StyleSpan(Typeface.BOLD), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE).append(" $t")
+            view.visibility = View.VISIBLE
+        }
+    }
+
+    fun LinearLayout.rowWarning(): RowWarning {
+        val v = text("", 13f, R.color.state_recovering).apply {
+            gravity = Gravity.END
+            setPadding(0, 0, 0, dp(10))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            tag = KV   // so the next kv row still draws its hairline above itself
+            visibility = View.GONE
+        }
+        place(v, 0)
+        return RowWarning(v)
+    }
+
     /** Monospace block (log, recent errors). */
     fun LinearLayout.logText(sp: Float = 11.5f): TextView =
         text("", sp, TEXT_PRIMARY).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true); setLineSpacing(dp(2).toFloat(), 1f) }.also { place(it, 0) }
@@ -337,6 +361,13 @@ class Ui(private val ctx: Context) {
         fun show(t: String) {
             message.text = t
             box.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
+        }
+
+        /** Same as [show] with a bold "Warning:" in front. */
+        fun showWarning(t: String) {
+            if (t.isEmpty()) { show(""); return }
+            message.text = SpannableStringBuilder().append("Warning:", StyleSpan(Typeface.BOLD), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE).append(" $t")
+            box.visibility = View.VISIBLE
         }
     }
 

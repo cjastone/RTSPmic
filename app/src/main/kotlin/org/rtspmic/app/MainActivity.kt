@@ -21,6 +21,8 @@ class MainActivity : BaseActivity() {
     private lateinit var chip: Ui.StatusChip
     private lateinit var detail: TextView
     private lateinit var banner: Ui.Notice
+    private lateinit var processing: TextView
+    private lateinit var processingWarning: Ui.RowWarning
     private lateinit var startStop: android.widget.Button
     private lateinit var rtspUrl: TextView
     private lateinit var httpUrl: TextView
@@ -70,6 +72,8 @@ class MainActivity : BaseActivity() {
                     microphone = kv("Microphone")
                     inputDevice = kv("Input device")
                     channelsText = kv("Channels")
+                    processing = kv("Processing")
+                    processingWarning = rowWarning()
                     formatText = kv("Format")
                     wifi = kv("Wi-Fi address")
                     clients = kv("Clients")
@@ -230,6 +234,8 @@ class MainActivity : BaseActivity() {
         })
 
         val e = s.effective
+        processing.put(e?.effects?.let { CaptureEffects.processingText(it) } ?: "–")
+        processingWarning.show(e?.effects?.let { CaptureEffects.concerns(it) }.orEmpty())
         val channelText = when {
             e == null -> when (c.inputChannels) {
                 org.rtspmic.core.audio.InputChannels.MONO -> "mono"
@@ -356,8 +362,7 @@ class MainActivity : BaseActivity() {
         else -> s.capture.name.lowercase()
     }
 
-    private fun deviceLabel(c: AppConfig) =
-        if (c.inputDeviceType == AppConfig.TYPE_DEFAULT) "system default" else "${AudioDeviceManager.typeName(c.inputDeviceType)} ${c.inputDeviceName}".trim()
+    private fun deviceLabel(c: AppConfig) = AudioDeviceManager.describe(c)
 
     private fun duration(sec: Long): String {
         val d = sec / 86400; val h = sec % 86400 / 3600; val m = sec % 3600 / 60; val s = sec % 60

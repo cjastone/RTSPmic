@@ -23,6 +23,7 @@ h1{order:1;flex:1 1 auto;margin:0;font:700 33px/40px "Segoe UI Variable Display"
 h2{margin:14px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--a);cursor:pointer;user-select:none}
 h2:first-child{margin-top:0}
 p.n{margin:8px 0 0;font-size:11px}
+p.n.w{color:#F09A3A}:root.l p.n.w{color:#B25E00}
 label,.r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px;font-size:13px}
 h2+div>:first-child{margin-top:11px}
 label>span{min-width:0}
@@ -75,7 +76,14 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
     <div>
       <label>Input device<select id="device"></select></label>
       <p class="n" id="devnote"></p>
+      <button type="button" class="pill" id="detect" title="Ask Android which inputs are connected right now, for example after plugging in a microphone">Detect inputs</button>
       <label title="“Unprocessed” or “Voice recognition” usually avoid the phone's automatic gain and noise suppression.">Capture source<select id="audioSource"></select></label>
+      <p class="n w" id="srcnote" hidden>Warning: this phone does not declare the Unprocessed source as raw. It opens, but Android may still process the audio.</p>
+      <label title="Device default leaves the phone's own choice alone.">Noise suppression<select id="noiseSuppression"></select></label>
+      <label title="Device default leaves the phone's own choice alone.">Automatic gain control<select id="autoGainControl"></select></label>
+      <label title="Device default leaves the phone's own choice alone.">Echo cancellation<select id="echoCancellation"></select></label>
+      <p class="n" id="fxnote"></p>
+      <p class="n w" id="fxwarn" hidden><b>Warning:</b> <span id="fxwarntext"></span></p>
       <label title="Which microphone channel to use. Once an input has been tested in the app, only the options it was verified to support are shown.">Input channel<select id="channels"></select></label>
       <label>Output channels<select id="outputChannels"></select></label>
       <label>Sample rate<select id="sampleRate"></select></label>
@@ -199,6 +207,25 @@ let cfg=null,devs=null;
 function opt(sel,value,text){const o=document.createElement('option');o.value=value;o.textContent=text;sel.appendChild(o)}
 function devKey(d){return d.type+'|'+d.name+'|'+(d.address||'')}
 function currentDevice(){return devs.devices.find(d=>devKey(d)===$('device').value)}
+const AUTO_TEXT="Android selected input: an external microphone if one is connected, otherwise the phone's built-in microphone.";
+const DEFAULT_TEXT='Whatever input Android currently routes to. The app does not choose it.';
+function khz(r){return String(r/1000)+' kHz'}
+function topRate(d){return d.verified?d.rates.filter(r=>r.mono||r.stereo).reduce((m,r)=>Math.max(m,r.rate),0):0}
+/* Test results that apply to a menu entry: Automatic stands for the built-in mic(s). */
+function testedDevices(d){return d.auto?devs.devices.filter(x=>x.type===15&&!x.auto&&!x.missing&&x.verified):(d.verified?[d]:[])}
+function deviceMark(d){return d.missing?'(not connected)':testedDevices(d).length?'(tested)':'(untested)'}
+/* The note under the input menu: what kind of input is selected and, once tested, the highest rate it opened at. */
+function describeDevice(){
+  const d=currentDevice(),n=$('devnote');
+  if(!d){n.hidden=true;return}
+  let t=d.auto?AUTO_TEXT:d.missing?(d.type===-1?DEFAULT_TEXT:'This input is not connected right now.'):(d.description||'');
+  const tested=testedDevices(d);
+  if(tested.length){const top=Math.max(...tested.map(topRate));t+=top?' Highest rate: '+khz(top)+'.':' No rate opened in the test.'}
+  if(d.auto){const external=devs.devices.filter(x=>x.type!==15&&!x.auto&&!x.missing);t+='\n'+(external.length?'Detected: '+external.map(x=>x.label).join(', ')+'.':'No external input detected.')}
+  n.textContent=t.trim();n.style.whiteSpace='pre-line';n.hidden=false;
+}
+/* Warns under the capture source menu when Unprocessed is chosen but the phone does not declare it raw. */
+function updateSourceNote(){$('srcnote').hidden=!($('audioSource').value==='unprocessed'&&devs&&devs.unprocessed&&!devs.unprocessed.declared)}
 function rebuildChannelOptions(){
   const d=currentDevice(),rate=+$('sampleRate').value;
   let stereoOk=true,monoOk=true;
@@ -228,23 +255,37 @@ function rebuildRates(){
   });
   sel.value=keep;if(sel.value!==keep)sel.value='48000';
 }
-async function load(){
-  const rc=await fetch('/api/config',{cache:'no-store'});cfg=await rc.json();
+/* Reads the connected inputs from the phone and rebuilds the input menu, selecting [want] (a device key) when it is still available. */
+async function fillDevices(want){
   const rd=await fetch('/api/devices',{cache:'no-store'});devs=await rd.json();
   const dev=$('device');dev.textContent='';
   // "Automatic" = built-in mic with no specific name/position: Android picks the mic. Always offered first.
-  devs.devices.unshift({type:15,name:'',address:'',label:'Built-in mic (automatic)',verified:false,rates:[],reportedChannelCounts:[1]});
-  const want=cfg.input.deviceType+'|'+cfg.input.deviceName+'|'+(cfg.input.deviceAddress||'');
+  devs.devices.unshift({type:15,name:'',address:'',label:'Automatic',auto:true,verified:false,rates:[],reportedChannelCounts:[1]});
+  const saved=cfg.input.deviceType+'|'+cfg.input.deviceName+'|'+(cfg.input.deviceAddress||'');
   // The saved choice is not connected right now: keep it selectable so saving does not silently change it.
-  if(!devs.devices.some(d=>devKey(d)===want))devs.devices.push({type:cfg.input.deviceType,name:cfg.input.deviceName,address:cfg.input.deviceAddress||'',
-    label:(cfg.input.deviceType===-1?'System default':'Saved input'+(cfg.input.deviceName?': '+cfg.input.deviceName:''))+' (not connected)',verified:false,rates:[],reportedChannelCounts:[1]});
-  devs.devices.forEach(d=>opt(dev,devKey(d),d.label+(d.verified?' · verified':'')));
+  if(!devs.devices.some(d=>devKey(d)===saved))devs.devices.push({type:cfg.input.deviceType,name:cfg.input.deviceName,address:cfg.input.deviceAddress||'',
+    label:cfg.input.deviceType===-1?'System default':'Saved input'+(cfg.input.deviceName?': '+cfg.input.deviceName:''),missing:true,verified:false,rates:[],reportedChannelCounts:[1]});
+  devs.devices.forEach(d=>opt(dev,devKey(d),d.label+' '+deviceMark(d)));
   dev.value=want;if(dev.value!==want&&dev.options.length)dev.selectedIndex=0;
-  $('devnote').textContent=devs.devices.some(d=>d.verified)?'':'Input capabilities have not been verified yet. Open Settings > Audio > Test inputs in the app, with monitoring stopped.';
-  $('devnote').hidden=!$('devnote').textContent;
+  describeDevice();
+}
+async function load(){
+  const rc=await fetch('/api/config',{cache:'no-store'});cfg=await rc.json();
+  await fillDevices(cfg.input.deviceType+'|'+cfg.input.deviceName+'|'+(cfg.input.deviceAddress||''));
   const src=$('audioSource');src.textContent='';
-  devs.audioSources.forEach(s=>opt(src,s,{mic:'Standard microphone',unprocessed:'Unprocessed (raw)',voice_recognition:'Voice recognition'}[s]||s));
+  const undeclared=devs.unprocessed&&!devs.unprocessed.declared;
+  devs.audioSources.forEach(s=>opt(src,s,{mic:'Standard microphone',unprocessed:undeclared?'Unprocessed':'Unprocessed (raw)',voice_recognition:'Voice recognition'}[s]||s));
   src.value=cfg.input.audioSource;
+  src.onchange=updateSourceNote;updateSourceNote();
+  [['noiseSuppression','noise_suppression'],['autoGainControl','auto_gain'],['echoCancellation','echo_cancellation']].forEach(([id,k])=>{
+    const s=$(id);s.textContent='';
+    opt(s,'default','Device default');opt(s,'on','Force on');opt(s,'off','Force off');
+    s.value=cfg.input[id];
+  });
+  const fx=devs.effects||{};
+  [['noiseSuppression','noise_suppression'],['autoGainControl','auto_gain'],['echoCancellation','echo_cancellation']].forEach(([id,k])=>{$(id).parentElement.style.display=fx[k]?'':'none';});
+  $('fxnote').textContent='Forcing an effect on or off asks Android to change it for this recording; phones may ignore the request, and the Unprocessed source normally has no effects to change. '+(devs.effectAdvice||'');
+  $('fxwarn').hidden=!devs.effectWarning;$('fxwarntext').textContent=devs.effectWarning||'';
   $('format').value=cfg.audio.format;rebuildRates();rebuildChannelOptions();
   $('channels').value=cfg.input.channels;rebuildOutput();$('outputChannels').value=String(cfg.audio.outputChannels);
   ['gainDb','opusBitrateKbps','opusComplexity','aacBitrateKbps'].forEach(k=>setNum(k,cfg.audio[k]));
@@ -257,7 +298,13 @@ async function load(){
   ['keepAwake','startAfterReboot','autoStartOnLaunch','autoRecover','recoverySlowRetry'].forEach(k=>{$(k).checked=cfg.operation[k]});
   setNum('recoveryMaxFastAttempts',cfg.operation.recoveryMaxFastAttempts);
 }
-$('device').onchange=()=>{rebuildRates();rebuildChannelOptions()};
+$('device').onchange=()=>{rebuildRates();rebuildChannelOptions();describeDevice()};
+$('detect').onclick=async()=>{
+  const b=$('detect'),label=b.textContent;b.disabled=true;
+  try{await fillDevices($('device').value);rebuildRates();rebuildChannelOptions();b.textContent='Detected'}
+  catch(e){b.textContent='Failed'}
+  setTimeout(()=>{b.textContent=label;b.disabled=false},1200);
+};
 $('sampleRate').onchange=rebuildChannelOptions;
 $('format').onchange=()=>{rebuildRates();rebuildChannelOptions()};
 $('channels').onchange=rebuildOutput;
@@ -266,7 +313,7 @@ $('f').onsubmit=async ev=>{
   ev.preventDefault();
   const d=currentDevice();
   const body={
-    input:{deviceType:d?d.type:-1,deviceName:d?d.name:'',deviceAddress:d?d.address:'',audioSource:$('audioSource').value,channels:$('channels').value},
+    input:{deviceType:d?d.type:-1,deviceName:d?d.name:'',deviceAddress:d?d.address:'',audioSource:$('audioSource').value,noiseSuppression:$('noiseSuppression').value,autoGainControl:$('autoGainControl').value,echoCancellation:$('echoCancellation').value,channels:$('channels').value},
     audio:{sampleRate:+$('sampleRate').value,outputChannels:+$('outputChannels').value,gainDb:+$('gainDb').value,format:$('format').value,
       opusBitrateKbps:+$('opusBitrateKbps').value,opusComplexity:+$('opusComplexity').value,opusRfcChannelCount:$('opusRfcChannelCount').checked,aacBitrateKbps:+$('aacBitrateKbps').value},
     rtsp:{enabled:$('rtspEnabled').checked,port:+$('rtspPort').value,path:$('rtspPath').value,authEnabled:$('rtspAuth').checked,user:$('rtspUser').value},

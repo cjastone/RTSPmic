@@ -1,11 +1,19 @@
 package org.rtspmic.app
 
+import android.annotation.TargetApi
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.graphics.Typeface
+import android.text.Spannable
+import android.text.SpannableStringBuilder
+import android.text.style.StyleSpan
 import android.view.View
+import android.window.OnBackInvokedDispatcher
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -21,11 +29,15 @@ class SettingsActivity : BaseActivity() {
 
     private lateinit var device: ValueSpinner<String>
     private lateinit var source: ValueSpinner<AudioSourceMode>
+    private lateinit var noiseSuppression: ValueSpinner<EffectMode>
+    private lateinit var autoGain: ValueSpinner<EffectMode>
+    private lateinit var echoCancel: ValueSpinner<EffectMode>
     private lateinit var channels: ValueSpinner<InputChannels>
     private lateinit var outChannels: ValueSpinner<Int>
     private lateinit var rate: ValueSpinner<Int>
     private lateinit var format: ValueSpinner<OutputFormat>
     private lateinit var deviceNote: TextView
+    private lateinit var sourceNote: TextView
     private lateinit var gain: Ui.SliderRow
     private lateinit var opusBitrate: EditText
     private lateinit var opusComplexity: Ui.SliderRow
@@ -59,12 +71,13 @@ class SettingsActivity : BaseActivity() {
         cfg = AppRuntime.config.load()
         inputs = AppRuntime.devices.listInputs()
         device = ValueSpinner(this); source = ValueSpinner(this); channels = ValueSpinner(this)
+        noiseSuppression = ValueSpinner(this); autoGain = ValueSpinner(this); echoCancel = ValueSpinner(this)
         outChannels = ValueSpinner(this); rate = ValueSpinner(this); format = ValueSpinner(this)
         val store = AppRuntime.config.credentials
 
         show(ui.screen(
             title = getString(R.string.title_settings),
-            onBack = { finish() },
+            onBack = { requestExit() },
             footer = { with(ui) { button("Save settings", Tone.PRIMARY) { save() } } }
         ) {
             with(ui) {
@@ -74,10 +87,28 @@ class SettingsActivity : BaseActivity() {
                     cardTitle("Input")
                     label("Input device"); place(device.view, 6)
                     deviceNote = help("")
+                    button("Detect inputs") { detectInputs() }
                     button("Test inputs") { testInputs() }
-                    help("Opens each microphone to find out which sample rates and channel layouts really work. Needs microphone permission and monitoring stopped.")
+                    help("Opens each microphone to find out which sample rates and channel layouts really work, and whether the Unprocessed source opens. Results are kept separately for each capture source. Needs microphone permission and monitoring stopped.")
                     label("Capture source"); place(source.view, 6)
+                    sourceNote = help("Warning: this phone does not declare the Unprocessed source as raw. It opens, but Android may still process the audio.")
+                        .apply { setTextColor(color(R.color.state_recovering)); visibility = View.GONE }
                     help("\"Unprocessed\" and \"Voice recognition\" usually bypass the phone's automatic volume control and noise suppression, which are designed for speech.")
+                    val fxAvailable = CaptureEffects.availability()
+                    if (fxAvailable[EffectKind.NOISE_SUPPRESSION] == true) { label("Noise suppression"); place(noiseSuppression.view, 6) }
+                    if (fxAvailable[EffectKind.AUTO_GAIN] == true) { label("Automatic gain control"); place(autoGain.view, 6) }
+                    if (fxAvailable[EffectKind.ECHO_CANCELLATION] == true) { label("Echo cancellation"); place(echoCancel.view, 6) }
+                    help(
+                        "\"Device default\" leaves the phone's own choice alone. Forcing an effect on or off asks Android to change it for this recording; " +
+                            "the result is shown in the log and status. Phones may ignore the request, and the Unprocessed source normally has no effects to change. " +
+                            CaptureEffects.advice()
+                    )
+                    CaptureEffects.warning()?.let { w ->
+                        help("").apply {
+                            text = SpannableStringBuilder().append("Warning:", StyleSpan(Typeface.BOLD), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE).append(" $w")
+                            setTextColor(color(R.color.state_recovering))
+                        }
+                    }
                     label("Input channel"); place(channels.view, 6)
                     help("Which microphone channel to use. Most phones have one microphone (mono). Left / right / both appear only for inputs verified to deliver stereo.")
                 }
@@ -164,6 +195,38 @@ class SettingsActivity : BaseActivity() {
         populate()
         updateDependents()
         updateBatteryStatus()
+        baseline = buildConfig()
+        if (Build.VERSION.SDK_INT >= 33) registerBackCallback()
+    }
+
+    /** What the screen held when it was opened (or last saved); anything different is an unsaved change. */
+    private var baseline: AppConfig? = null
+
+    private fun hasUnsavedChanges(): Boolean {
+        val b = baseline ?: return false
+        return buildConfig() != b || rtspPassword.text.isNotEmpty() || httpPassword.text.isNotEmpty()
+    }
+
+    /** Leaves the settings screen, asking first when there are changes that have not been saved. */
+    private fun requestExit() {
+        if (!hasUnsavedChanges()) { finish(); return }
+        AlertDialog.Builder(this).setTitle("Leave without saving?")
+            .setMessage("You have changed settings that have not been saved. If you leave now they will be discarded.")
+            .setPositiveButton("Discard and leave") { _, _ -> finish() }
+            .setNegativeButton("Keep editing", null).show()
+    }
+
+    // Apps targeting Android 16 and newer no longer get onBackPressed(); the back gesture reaches an OnBackInvokedCallback instead.
+    @TargetApi(33)
+    private fun registerBackCallback() {
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { requestExit() }
+    }
+
+    // Only reached on Android 12 and older (API 33+ uses the callback above), where lint's gesture warning does not apply.
+    @SuppressLint("GestureBackNavigation")
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        if (Build.VERSION.SDK_INT >= 33) super.onBackPressed() else requestExit()
     }
 
     /** Shows only the fields that matter for the current format and password switches. Hidden fields keep their values. */
@@ -180,6 +243,33 @@ class SettingsActivity : BaseActivity() {
         if (::batteryStatus.isInitialized) updateBatteryStatus()
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Microphones can be plugged in or removed while this screen is open; keep the input list current.
+        AppRuntime.devices.watch(this) { refreshInputs() }
+    }
+
+    override fun onStop() {
+        AppRuntime.devices.unwatch(this)
+        super.onStop()
+    }
+
+    /** The "Detect inputs" button: asks Android again which inputs are connected and says what it found. */
+    private fun detectInputs() {
+        refreshInputs()
+        val external = inputs.filter { !it.isBuiltIn }
+        toast(if (external.isEmpty()) "No external microphone detected." else "Detected: ${external.joinToString { it.label }}")
+    }
+
+    /** Re-reads the connected inputs without discarding unsaved choices on screen. */
+    private fun refreshInputs() {
+        if (!::deviceNote.isInitialized || !::rate.isInitialized) return
+        inputs = AppRuntime.devices.listInputs()
+        device.set(deviceItems(currentSource()), device.selected ?: deviceKeyOf(cfg))
+        rebuildRates(rate.selected); rebuildChannels(channels.selected); rebuildOutput(outChannels.selected)
+        updateDeviceNote()
+    }
+
     private fun updateBatteryStatus() {
         batteryStatus.text = if (permissions.isIgnoringBatteryOptimisation()) "Status: excluded from battery optimisation (recommended)" else "Status: subject to battery optimisation"
     }
@@ -188,25 +278,67 @@ class SettingsActivity : BaseActivity() {
 
     private fun deviceKeyOf(c: AppConfig) = "${c.inputDeviceType}|${c.inputDeviceName}|${c.inputDeviceAddress}"
 
-    private fun populate() {
+    /** The capture source whose test results apply: what is chosen on screen, else what is saved. */
+    private fun currentSource(): AudioSourceMode = source.selected ?: cfg.audioSource
+
+    /** Short menu names; the explanation for an undeclared Unprocessed source is the warning under the menu. */
+    private fun sourceLabel(m: AudioSourceMode): String =
+        if (m == AudioSourceMode.UNPROCESSED) (if (AppRuntime.devices.unprocessedDeclared()) "Unprocessed (raw)" else "Unprocessed") else m.label
+
+    /** Warns under the capture source menu when Unprocessed is chosen but the phone does not declare it raw. */
+    private fun updateSourceNote() {
+        sourceNote.visibility = if (currentSource() == AudioSourceMode.UNPROCESSED && !AppRuntime.devices.unprocessedDeclared()) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * Test results that apply to a menu entry for capture source [src] (results are kept per source).
+     * "Automatic" stands for the built-in mic(s), or for the automatic probe on phones that list no inputs.
+     */
+    private fun testedCaps(key: String, src: AudioSourceMode): List<DeviceCapabilities> {
+        val dm = AppRuntime.devices
+        val own = listOfNotNull(dm.cachedCapabilities(key, src))
+        return if (key == AudioDeviceManager.AUTO_BUILTIN_KEY) own + inputs.filter { it.isBuiltIn }.mapNotNull { dm.cachedCapabilities(it.key, src) } else own
+    }
+
+    private fun khz(rate: Int) = "${rate / 1000.0}".removeSuffix(".0") + " kHz"
+
+    /** Device list; each name is followed only by "(tested)" or "(untested)" for [src], because test results are kept per capture source. */
+    private fun deviceItems(src: AudioSourceMode): List<Pair<String, String>> {
+        fun mark(key: String) = if (testedCaps(key, src).isNotEmpty()) "(tested)" else "(untested)"
         val devItems = ArrayList<Pair<String, String>>()
-        devItems += AudioDeviceManager.AUTO_BUILTIN_LABEL to AudioDeviceManager.AUTO_BUILTIN_KEY
-        inputs.forEach { devItems += (it.label + if (AppRuntime.devices.cachedCapabilities(it.key) != null) "  ✓ tested" else "") to it.key }
+        devItems += "${AudioDeviceManager.AUTO_BUILTIN_LABEL} ${mark(AudioDeviceManager.AUTO_BUILTIN_KEY)}" to AudioDeviceManager.AUTO_BUILTIN_KEY
+        inputs.forEach { devItems += "${it.label} ${mark(it.key)}" to it.key }
         if (devItems.none { it.second == deviceKeyOf(cfg) }) {
             // The configured device is not connected right now; keep it selectable so the choice is not silently lost.
-            val name = if (cfg.inputDeviceType == AppConfig.TYPE_DEFAULT) "System default" else "${AudioDeviceManager.typeName(cfg.inputDeviceType)} ${cfg.inputDeviceName} (not connected)"
-            devItems += name.trim() to deviceKeyOf(cfg)
+            val name = if (cfg.inputDeviceType == AppConfig.TYPE_DEFAULT) "System default" else "${AudioDeviceManager.typeName(cfg.inputDeviceType)} ${cfg.inputDeviceName}"
+            devItems += "${name.trim()} (not connected)" to deviceKeyOf(cfg)
         }
-        device.set(devItems, deviceKeyOf(cfg))
+        return devItems
+    }
+
+    private fun populate() {
+        val src = currentSource()
+        device.set(deviceItems(src), deviceKeyOf(cfg))
+        updateDeviceNote()
         source.set(
             AudioSourceMode.values().filter { it != AudioSourceMode.UNPROCESSED || AppRuntime.unprocessedSourceSupported() || cfg.audioSource == it }
-                .map { it.label to it }, cfg.audioSource
+                .map { sourceLabel(it) to it }, src
         )
+        updateSourceNote()
+        val effectItems = EffectMode.values().map { it.label to it }
+        noiseSuppression.set(effectItems, cfg.noiseSuppression)
+        autoGain.set(effectItems, cfg.autoGainControl)
+        echoCancel.set(effectItems, cfg.echoCancellation)
         format.set(listOf("PCM / WAV (uncompressed)" to OutputFormat.PCM, "Opus" to OutputFormat.OPUS, "AAC" to OutputFormat.AAC), cfg.format)
         rebuildRates(cfg.sampleRate)
         rebuildChannels(cfg.inputChannels)
         rebuildOutput(cfg.outputChannels)
-        device.onSelected = { rebuildRates(rate.selected); rebuildChannels(channels.selected); rebuildOutput(outChannels.selected) }
+        source.onSelected = {
+            device.set(deviceItems(currentSource()), device.selected ?: deviceKeyOf(cfg))
+            rebuildRates(rate.selected); rebuildChannels(channels.selected); rebuildOutput(outChannels.selected)
+            updateDeviceNote(); updateSourceNote()
+        }
+        device.onSelected = { rebuildRates(rate.selected); rebuildChannels(channels.selected); rebuildOutput(outChannels.selected); updateDeviceNote() }
         format.onSelected = { rebuildRates(rate.selected); rebuildChannels(channels.selected); rebuildOutput(outChannels.selected); updateDependents() }
         rate.onSelected = { rebuildChannels(channels.selected); rebuildOutput(outChannels.selected) }
         channels.onSelected = { rebuildOutput(outChannels.selected) }
@@ -214,8 +346,8 @@ class SettingsActivity : BaseActivity() {
 
     private fun selectedInput(): InputDevice? = inputs.firstOrNull { it.key == device.selected }
     private fun selectedCaps(): DeviceCapabilities? =
-        if (device.selected == AudioDeviceManager.AUTO_BUILTIN_KEY && inputs.isEmpty()) AppRuntime.devices.cachedCapabilities(AudioDeviceManager.AUTO_BUILTIN_KEY)
-        else selectedInput()?.let { AppRuntime.devices.cachedCapabilities(it.key) }
+        if (device.selected == AudioDeviceManager.AUTO_BUILTIN_KEY && inputs.isEmpty()) AppRuntime.devices.cachedCapabilities(AudioDeviceManager.AUTO_BUILTIN_KEY, currentSource())
+        else selectedInput()?.let { AppRuntime.devices.cachedCapabilities(it.key, currentSource()) }
 
     private fun rebuildRates(keep: Int?) {
         val fmt = format.selected ?: OutputFormat.PCM
@@ -224,12 +356,32 @@ class SettingsActivity : BaseActivity() {
             StreamParams.formatSupportsRate(fmt, r) && (caps?.forRate(r)?.let { it.mono || it.stereo } ?: true)
         }.ifEmpty { listOf(48000) }
         rate.set(rates.map { "$it Hz" to it }, keep)
-        deviceNote.text = when {
-            device.selected == AudioDeviceManager.AUTO_BUILTIN_KEY -> "Automatic: Android chooses the built-in microphone. Pick a specific mic to pin it or to test it."
-            selectedInput() == null -> "This input is not connected right now."
-            caps == null -> "Not tested yet: only standard options are shown. Tap \"Test inputs\" to find out what this input really supports."
-            else -> "Tested ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(caps.probedAtMillis))}: supports ${caps.supportedRates().joinToString { "${it / 1000.0} kHz".replace(".0 ", " ") }}."
+    }
+
+    /** The note under the input menu: what kind of input is selected and, once tested, the highest rate it opened at. */
+    private fun updateDeviceNote() {
+        val key = device.selected ?: return
+        val src = currentSource()
+        val connected = inputs.firstOrNull { it.key == key }
+        val type = key.substringBefore('|').toIntOrNull() ?: AppConfig.TYPE_BUILTIN_MIC
+        val note = StringBuilder(
+            when {
+                key == AudioDeviceManager.AUTO_BUILTIN_KEY -> AudioDeviceManager.AUTO_BUILTIN_DESCRIPTION
+                connected != null -> connected.description
+                type == AppConfig.TYPE_DEFAULT -> AudioDeviceManager.SYSTEM_DEFAULT_DESCRIPTION
+                else -> AudioDeviceManager.typeDescription(type) + " It is not connected right now."
+            }
+        )
+        val caps = testedCaps(key, src)
+        if (caps.isNotEmpty()) {
+            val top = caps.flatMap { it.supportedRates() }.maxOrNull()
+            note.append(if (top != null) " Highest rate: ${khz(top)}." else " No rate opened in the test.")
         }
+        if (key == AudioDeviceManager.AUTO_BUILTIN_KEY) {
+            val external = inputs.filter { !it.isBuiltIn }
+            note.append('\n').append(if (external.isEmpty()) "No external input detected." else "Detected: ${external.joinToString { it.label }}.")
+        }
+        deviceNote.text = note
     }
 
     private fun rebuildChannels(keep: InputChannels?) {
@@ -282,10 +434,20 @@ class SettingsActivity : BaseActivity() {
                 else found.map { it.label to AppRuntime.devices.probe(it, mode, progress = progress) }
                 for ((label, caps) in results) {
                     summary.append("• $label: ").append(
-                        caps.supportedRates().joinToString { "${it / 1000.0}".removeSuffix(".0") + " kHz" }.ifEmpty { "no rate opened" }
+                        caps.supportedRates().maxOrNull()?.let { "up to ${khz(it)}" } ?: "no rate opened"
                     ).append('\n')
                     caps.rates.firstOrNull { it.stereo }?.let { summary.append("   stereo: ${it.stereoQuality.text}\n") }
                 }
+                val declared = AppRuntime.devices.unprocessedDeclared()
+                val opens = AppRuntime.devices.probeUnprocessedOpens(progress)
+                summary.append("• Unprocessed source: ").append(
+                    when {
+                        declared && opens -> "declared by the phone and opens"
+                        declared -> "declared by the phone but did not open"
+                        opens -> "opens, but the phone does not declare it raw, so Android may still process the audio"
+                        else -> "not available on this phone"
+                    }
+                ).append('\n')
             } catch (t: Throwable) {
                 summary.append("Test failed: ${t.message}")
             }
@@ -300,14 +462,18 @@ class SettingsActivity : BaseActivity() {
 
     private fun intOf(e: EditText, def: Int) = e.text.toString().trim().toIntOrNull() ?: def
 
-    private fun save() {
+    /** The settings as they currently stand on screen (not yet saved). */
+    private fun buildConfig(): AppConfig {
         val dev = selectedInput()
         val auto = device.selected == AudioDeviceManager.AUTO_BUILTIN_KEY
-        val new = cfg.copy(
+        return cfg.copy(
             inputDeviceType = if (auto) AppConfig.TYPE_BUILTIN_MIC else dev?.type ?: cfg.inputDeviceType,
             inputDeviceName = if (auto) "" else dev?.name ?: cfg.inputDeviceName,
             inputDeviceAddress = if (auto) "" else dev?.address ?: cfg.inputDeviceAddress,
             audioSource = source.selected ?: cfg.audioSource,
+            noiseSuppression = noiseSuppression.selected ?: cfg.noiseSuppression,
+            autoGainControl = autoGain.selected ?: cfg.autoGainControl,
+            echoCancellation = echoCancel.selected ?: cfg.echoCancellation,
             sampleRate = rate.selected ?: cfg.sampleRate,
             inputChannels = channels.selected ?: cfg.inputChannels,
             outputChannels = outChannels.selected ?: 1,
@@ -320,6 +486,10 @@ class SettingsActivity : BaseActivity() {
             keepAwake = keepAwake.isChecked, startAfterReboot = startAfterReboot.isChecked, autoStartOnLaunch = autoStartOnLaunch.isChecked,
             autoRecover = autoRecover.isChecked, recoveryMaxFastAttempts = intOf(fastAttempts, -1), recoverySlowRetry = slowRetry.isChecked
         )
+    }
+
+    private fun save() {
+        val new = buildConfig()
         val result = AppRuntime.updateConfig(new, rtspPassword.text.toString().ifEmpty { null }, httpPassword.text.toString().ifEmpty { null })
         if (result.errors.isNotEmpty()) {
             AlertDialog.Builder(this).setTitle("Settings not saved").setMessage(result.errors.joinToString("\n\n• ", prefix = "• ")).setPositiveButton("OK", null).show()
@@ -327,6 +497,7 @@ class SettingsActivity : BaseActivity() {
         }
         rtspPassword.setText(""); httpPassword.setText("")
         cfg = AppRuntime.config.load()
+        baseline = buildConfig()
         toast("Saved. " + result.notes.joinToString("; "))
     }
 

@@ -142,7 +142,7 @@ class ApiRouter(
                 put("encoderFailures", s.encoderFailures)
                 put("wakeLockHeld", s.wakeLockHeld)
                 put("wifiLockHeld", s.wifiLockHeld)
-                put("version", BuildConfig.VERSION_NAME)
+                put("buildHash", BuildConfig.BUILD_HASH)
                 put("android", android.os.Build.VERSION.SDK_INT)
             })
             put("microphone", JSONObject().apply {
@@ -161,6 +161,14 @@ class ApiRouter(
                 put("channelSelection", e?.selectedChannels ?: JSONObject.NULL)
                 put("outputChannels", e?.outputChannels ?: cfg.outputChannels)
                 put("audioSource", e?.audioSource ?: cfg.audioSource.id)
+                put("effectWarning", e?.effects?.let { CaptureEffects.concerns(it, brief = true) } ?: JSONObject.NULL)
+                put("processing", JSONArray().apply { e?.effects?.let { CaptureEffects.forced(it) }?.forEach { put(it) } })
+                put("effects", JSONArray().apply {
+                    e?.effects?.forEach {
+                        put(JSONObject().put("effect", it.kind.label).put("available", it.available).put("requested", it.requested.id).put("active", it.active ?: JSONObject.NULL).put("confirmation", it.confirmation.id).put("source", it.source ?: JSONObject.NULL).put("result", it.result))
+                    }
+                })
+                put("activeMicrophones", JSONArray().apply { s.activeMicrophones.forEach { put(it.toJson()) } })
             })
             put("output", JSONObject().apply {
                 put("format", cfg.format.id)
@@ -194,10 +202,11 @@ class ApiRouter(
         val cfg = engine.currentConfig
         val arr = JSONArray()
         for (d in devices.listInputs()) {
-            val caps = devices.cachedCapabilities(d.key)
+            val caps = devices.cachedCapabilities(d.key, cfg.audioSource)
             arr.put(JSONObject().apply {
                 put("type", d.type); put("typeName", d.typeName); put("name", d.name); put("address", d.address)
                 put("label", d.label)
+                put("description", d.description)
                 put("selected", cfg.inputDeviceType == d.type && cfg.inputDeviceName == d.name && cfg.inputDeviceAddress == d.address)
                 put("reportedSampleRates", JSONArray(d.reportedRates))
                 put("reportedChannelCounts", JSONArray(d.reportedChannelCounts))
@@ -211,7 +220,18 @@ class ApiRouter(
         }
         return JSONObject().put("devices", arr)
             .put("audioSources", JSONArray(AudioSourceMode.values().filter { it != AudioSourceMode.UNPROCESSED || AppRuntime.unprocessedSourceSupported() }.map { it.id }))
-            .put("note", "Capabilities are verified by opening the microphone from the app's Settings > Audio > Test inputs (needs monitoring stopped).")
+            .put("capabilitiesSource", cfg.audioSource.id)
+            .put("effects", JSONObject().apply { CaptureEffects.availability().forEach { (k, v) -> put(k.name.lowercase(), v) } })
+            .put("effectStatusCheck", CaptureEffects.statusCheckSupported())
+            .put("effectAdvice", CaptureEffects.advice())
+            .put("effectWarning", CaptureEffects.warning(brief = true) ?: JSONObject.NULL)
+            .put("microphones", JSONArray().apply { devices.microphones().forEach { put(it.toJson()) } })
+            .put("unprocessed", JSONObject().apply {
+                put("property", devices.unprocessedProperty() ?: JSONObject.NULL)
+                put("declared", devices.unprocessedDeclared())
+                put("opens", devices.unprocessedOpens() ?: JSONObject.NULL)
+            })
+            .put("note", "Capabilities are verified by opening the microphone from the app's Settings > Audio > Test inputs (needs monitoring stopped). Results are kept per capture source: 'verified' refers to the configured source.")
     }
 
     /** Web-interface preferences shared by every browser (see [UiPrefs]). PUT takes a partial document. */
